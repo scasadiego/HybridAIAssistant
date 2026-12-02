@@ -1,0 +1,30 @@
+{
+  "plan_asi": {
+    "fuente": "PEP - Administración de Sistemas Informáticos, sección C.2 y malla curricular",
+    "creditos_totales": 167,
+    "creditos_fundamentacion": 52,
+    "creditos_profesional": 82,
+    "creditos_libre_eleccion": 33,
+    "creditos_trabajo_grado": 6,
+    "creditos_practica": 7,
+    "porcentaje_profesional_tg": 0.8,
+    "porcentaje_profesional_practica": 0.8,
+    "nota": "El PEP rotula el componente profesional con 76 créditos, pero la suma de sus agrupaciones (incluidos Práctica y Trabajo de Grado) es 82 y es la única cifra consistente con el total de 167 (52 + 82 + 33). Se usa 82 como base del 80 %."
+  },
+  "estatuto": {
+    "papa_minimo_pregrado": 3.0,
+    "papa_minimo_reingreso": 2.7,
+    "reingresos_maximos": 1,
+    "anios_maximos_para_reingreso": 3,
+    "carga_minima_pregrado": 10,
+    "carga_minima_excepcional": 9,
+    "reservas_cupo_automaticas": 2,
+    "porcentaje_maximo_homologacion": 0.5,
+    "creditos_adicionales_reingreso_por_cupo": 10
+  },
+  "notas_vigencia": {
+    "art10_2026_2": "La Resolución 30 de 2026 de la Comisión Delegataria del CSU exceptuó el Art. 10 (carga mínima) y su parágrafo del Acuerdo 008 de 2008 únicamente para el periodo 2026-2.",
+    "art15_2026_2": "La Resolución 102 de 2026 de la Comisión Delegataria del CSU exceptuó el Art. 15 (cancelación de asignaturas) para las Sedes Manizales y Palmira durante el periodo 2026-2.",
+    "art16_2026_2": "La Resolución 102 de 2026 de la Comisión Delegataria del CSU exceptuó el parágrafo del Art. 16 (reintegro de créditos cancelados) para las Sedes Manizales y Palmira durante el periodo 2026-2."
+  }
+}
