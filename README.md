@@ -2,22 +2,24 @@
 
 Agente conversacional para resolver dudas sobre reglamentos, trámites y calendario académico del programa
 **Administración de Sistemas Informáticos (ASI)** de la Universidad Nacional de Colombia, Sede Manizales.
-Combina recuperación documental (RAG), un sistema experto con reglas SI–ENTONCES y un modelo de lenguaje
-local servido con Ollama.
+Combina recuperación documental híbrida (FAISS + embeddings multilingües + BM25 + respaldo OCR), un sistema
+experto con 47 reglas `SI–ENTONCES` y un modelo de lenguaje local servido con Ollama.
 
-Proyecto final de *Sistemas Inteligentes Computacionales* — Opción 9.
+Proyecto final de *Sistemas Inteligentes Computacionales* — Opción 9.  
 Integrantes: Juan José Arias Maestre y Simón Alberto Casadiego Chacón.
 
 | Módulo | Responsable | Ubicación |
 |---|---|---|
-| Pipeline RAG (segmentación, embeddings, base vectorial) | Juan José Arias | `asistente/rag/` (punto de integración) |
+| Pipeline RAG (extracción, OCR, segmentación, embeddings, FAISS) | Juan José Arias | `asistente/rag/` |
 | Motor de reglas del sistema experto | Simón Casadiego | `asistente/sistema_experto/` |
 | Agente orquestador | Simón Casadiego | `asistente/orquestador/` |
 | Conexión con el LLM local (Ollama) | Simón Casadiego | `asistente/llm/` |
 | Interfaz web en Streamlit | Simón Casadiego | `app.py` |
 
-El diseño detallado del motor de reglas, el orquestador, la conexión con el LLM y la interfaz está en
-[docs/sistema_experto_y_orquestador.md](docs/sistema_experto_y_orquestador.md).
+Documentación técnica y entregables:
+- [Documento unificado de análisis y diseño](docs/informe_analisis_y_diseno.md)
+- [Diseño y métricas del pipeline RAG](docs/pipeline_rag.md)
+- [Diseño del sistema experto, orquestador, LLM e interfaz](docs/sistema_experto_y_orquestador.md)
 
 ---
 
@@ -25,32 +27,43 @@ El diseño detallado del motor de reglas, el orquestador, la conexión con el LL
 
 ### 1. Requisitos
 
-- Python 3.10 o superior (probado con 3.11).
+- **Python 3.10 a 3.12** (probado con Python 3.12.13 en Windows; recomendado usar `uv` o `py -3.12` para
+  garantizar compatibilidad de *wheels* con `faiss-cpu`, `torch` y `onnxruntime`).
 - [Ollama](https://ollama.com/download) para la redacción con el LLM local (opcional: sin Ollama el sistema
   funciona y redacta con plantillas verificadas).
-- Unos 6 GB libres de disco para el modelo `qwen2.5:7b` (o 2 GB para `qwen2.5:3b` en equipos modestos).
+- Unos 6 GB libres de disco para el modelo `qwen2.5:7b` (o 2 GB para `qwen2.5:3b` en equipos modestos) y
+  ~500 MB para el modelo de embeddings `intfloat/multilingual-e5-small` en su primera descarga.
 
 ### 2. Entorno de Python
 
-```powershell
-python -m venv .venv
-```
+Con [`uv`](https://docs.astral.sh/uv/) (recomendado):
 
 ```powershell
+uv venv .venv --python 3.12
 .venv\Scripts\Activate.ps1
+uv pip install -r requirements.txt
 ```
 
+O con `venv` estándar (usando Python 3.12):
+
 ```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
 
-### 3. Documentos normativos
+### 3. Documentos normativos e índice vectorial
 
-Los PDF oficiales deben quedar en la carpeta `Documentos RAG/` en la raíz del proyecto. Si solo está el
-comprimido, descomprímelo:
+Los 6 PDFs oficiales se incluyen en `Documentos RAG/` (y como respaldo en `Documentos RAG.zip`). Además, el
+repositorio ya incluye el índice vectorial persistido en `asistente/rag/indice/` (**297 fragmentos**,
+`0.71 MB`), incluyendo las páginas escaneadas procesadas por OCR.
+
+Si agregas o actualizas PDFs en `Documentos RAG/`, el índice se reconstruye automáticamente al iniciar el
+sistema (verificando hashes SHA-256), o puedes regenerarlo y probar consultas desde la CLI:
 
 ```powershell
-Expand-Archive "Documentos RAG.zip" -DestinationPath .
+python -m asistente.rag.indexar --forzar
+python -m asistente.rag.indexar --consulta "¿Qué dice el estatuto sobre las evaluaciones supletorias?"
 ```
 
 ### 4. Modelo de lenguaje con Ollama
@@ -59,9 +72,6 @@ Instala Ollama, descarga el modelo y verifica que el servicio esté activo (escu
 
 ```powershell
 ollama pull qwen2.5:7b
-```
-
-```powershell
 ollama list
 ```
 
@@ -78,21 +88,21 @@ $env:ASISTENTE_MODELO = "qwen2.5:3b"
 streamlit run app.py
 ```
 
-Se abre en `http://localhost:8501`. El panel lateral muestra si el LLM y el recuperador están activos, la
+Se abre en `http://localhost:8501`. El panel lateral muestra si el LLM y el recuperador FAISS están activos, la
 fecha de la consulta (se puede cambiar para simular otros momentos del semestre) y el perfil del estudiante.
 
 ### 6. Pruebas y evaluación
 
 ```powershell
+# Suite completa de pruebas automatizadas (82 pruebas)
 python -m pytest
-```
 
-```powershell
-python -m evaluacion.evaluar
-```
+# Benchmark comparativo del RAG (BM25 base vs. FAISS híbrido) -> evaluacion/resultados_rag.md
+python -m evaluacion.evaluar_rag
 
-La evaluación ejecuta 22 casos de consulta (incluidos diálogos de varios turnos) y escribe la tabla de
-resultados en `evaluacion/resultados.md`. Con `--llm` la redacción se hace con Ollama si está disponible.
+# Evaluación integral extremo a extremo (22 casos; con --llm usa Ollama) -> evaluacion/resultados.md
+python -m evaluacion.evaluar --llm
+```
 
 ### Variables de entorno
 
@@ -104,6 +114,9 @@ resultados en `evaluacion/resultados.md`. Con `--llm` la redacción se hace con 
 | `ASISTENTE_TIMEOUT` | `120` | Segundos máximos por llamada al LLM |
 | `ASISTENTE_USAR_LLM` | `1` | `0` desactiva el LLM y usa plantillas |
 | `ASISTENTE_RAG` | `asistente.rag.vectorial:crear_recuperador` | Fábrica del recuperador RAG |
+| `ASISTENTE_EMBEDDINGS` | `intfloat/multilingual-e5-small` | Modelo de embeddings multilingües |
+| `ASISTENTE_INDICE` | `asistente/rag/indice` | Directorio del índice FAISS persistido |
+| `ASISTENTE_UMBRAL_RAG` | `0.815` | Similitud mínima para filtrar consultas fuera de dominio |
 | `ASISTENTE_DOCUMENTOS` | `Documentos RAG` | Carpeta con los PDF |
 | `ASISTENTE_K` | `4` | Fragmentos recuperados por consulta |
 | `ASISTENTE_FECHA` | fecha del sistema | Fecha fija (AAAA-MM-DD) para demostraciones |
@@ -121,9 +134,10 @@ asistente/
   sistema_experto/             Reglas declarativas, motor de inferencia y catálogo institucional
   orquestador/                 Agente: temas, extracción de datos, enrutamiento y redacción
   llm/                         Cliente de Ollama y prompts
-  rag/                         Contrato Recuperador + recuperador léxico de respaldo
-evaluacion/                    Casos de prueba y script de evaluación
-tests/                         Pruebas automatizadas (pytest)
-docs/                          Documento de diseño del módulo
+  rag/                         Pipeline RAG oficial (extracción/OCR, segmentador, embeddings, FAISS, CLI)
+    indice/                    Índice FAISS y manifiesto SHA-256 preconstruidos
+evaluacion/                    Casos de prueba y scripts de evaluación (integral y RAG)
+tests/                         Pruebas automatizadas (pytest, 82 pruebas)
+docs/                          Documentos de análisis, diseño y arquitectura de módulos
 Documentos RAG/                PDF oficiales
 ```
