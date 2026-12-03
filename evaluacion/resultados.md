@@ -1,13 +1,13 @@
 # Resultados de la evaluación
 
 - Casos: 22 (4 con aclaración multiturno)
-- Recuperador: BM25 léxico de respaldo (266 fragmentos)
-- Redacción: plantilla
+- Recuperador: FAISS híbrido · multilingual-e5-small (297 fragmentos)
+- Redacción: LLM local (qwen2.5:7b)
 - Enrutamiento correcto (tema): 100%
 - Ruta correcta (RAG / reglas / híbrida): 100%
 - Reglas esperadas activadas: 100%
 - Casos completamente correctos: 22/22
-- Tiempo medio por caso: 1 ms
+- Tiempo medio por caso: 17763 ms
 
 | Caso | Consulta | Ruta | Reglas esperadas | Reglas disparadas | Resultado |
 |---|---|---|---|---|---|

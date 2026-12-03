@@ -1,0 +1,178 @@
+[
+  {
+    "id": "R01",
+    "consulta": "¿Qué dice el estatuto sobre las evaluaciones supletorias y cuándo se presentan?",
+    "doc_esperado": "Acuerdo 008",
+    "citas_esperadas": ["Art. 26", "Art. 28"],
+    "palabras_esperadas": ["supletoria"],
+    "fuera_dominio": false
+  },
+  {
+    "id": "R02",
+    "consulta": "¿Cuáles son las causales de pérdida de la calidad de estudiante por PAPA?",
+    "doc_esperado": "Acuerdo 008",
+    "citas_esperadas": ["Art. 44"],
+    "palabras_esperadas": ["perdida", "calidad", "3.0"],
+    "fuera_dominio": false
+  },
+  {
+    "id": "R03",
+    "consulta": "¿Cuántas veces se puede solicitar el reingreso después de perder la calidad de estudiante?",
+    "doc_esperado": "Acuerdo 008",
+    "citas_esperadas": ["Art. 46"],
+    "palabras_esperadas": ["reingreso", "unica vez"],
+    "fuera_dominio": false
+  },
+  {
+    "id": "R04",
+    "consulta": "¿Cuál es la carga académica mínima de créditos por semestre en pregrado?",
+    "doc_esperado": "Acuerdo 008",
+    "citas_esperadas": ["Art. 10"],
+    "palabras_esperadas": ["carga minima", "diez"],
+    "fuera_dominio": false
+  },
+  {
+    "id": "R05",
+    "consulta": "¿Cuántos créditos se pueden homologar o convalidar como máximo en el plan de estudios?",
+    "doc_esperado": "Acuerdo 008",
+    "citas_esperadas": ["Art. 38"],
+    "palabras_esperadas": ["50%", "homolog"],
+    "fuera_dominio": false
+  },
+  {
+    "id": "R06",
+    "consulta": "¿Cuántas reservas de cupo automáticas permite el estatuto estudiantil?",
+    "doc_esperado": "Acuerdo 008",
+    "citas_esperadas": ["Art. 19", "Art. 20"],
+    "palabras_esperadas": ["reserva", "dos"],
+    "fuera_dominio": false
+  },
+  {
+    "id": "R07",
+    "consulta": "¿Cómo funciona la cancelación de asignaturas y el reintegro de créditos?",
+    "doc_esperado": "Acuerdo 008",
+    "citas_esperadas": ["Art. 15", "Art. 16"],
+    "palabras_esperadas": ["cancel", "creditos"],
+    "fuera_dominio": false
+  },
+  {
+    "id": "R08",
+    "consulta": "¿Qué modalidades de Trabajo de Grado existen para pregrado en la universidad?",
+    "doc_esperado": "Acuerdo 026",
+    "citas_esperadas": ["Art. 1", "Art. 3", "Art. 5", "Art. 8"],
+    "palabras_esperadas": ["trabajo de grado", "modalidad"],
+    "fuera_dominio": false
+  },
+  {
+    "id": "R09",
+    "consulta": "¿Cuál es el rango de créditos de la asignatura Trabajo de Grado según el Acuerdo 026?",
+    "doc_esperado": "Acuerdo 026",
+    "citas_esperadas": ["Art. 4"],
+    "palabras_esperadas": ["6 y 10", "creditos"],
+    "fuera_dominio": false
+  },
+  {
+    "id": "R10",
+    "consulta": "¿En qué consiste la modalidad de asignaturas de posgrado como Trabajo de Grado?",
+    "doc_esperado": "Acuerdo 026",
+    "citas_esperadas": ["Art. 16", "Art. 17", "Art. 18"],
+    "palabras_esperadas": ["posgrado"],
+    "fuera_dominio": false
+  },
+  {
+    "id": "R11",
+    "consulta": "¿Cuántos créditos totales y por componente tiene Administración de Sistemas Informáticos en el PEP?",
+    "doc_esperado": "PEP",
+    "citas_esperadas": ["Secc. C"],
+    "palabras_esperadas": ["167", "fundamentacion"],
+    "fuera_dominio": false
+  },
+  {
+    "id": "R12",
+    "consulta": "¿Cuáles son los prerrequisitos de Práctica Profesional y Trabajo de Grado en el plan ASI?",
+    "doc_esperado": "PEP",
+    "citas_esperadas": ["Secc. C", "Secc. D"],
+    "palabras_esperadas": ["80%", "practica", "trabajo de grado"],
+    "fuera_dominio": false
+  },
+  {
+    "id": "R13",
+    "consulta": "¿Cuál es la misión, objetivos o perfil del egresado de Administración de Sistemas Informáticos?",
+    "doc_esperado": "PEP",
+    "citas_esperadas": ["Secc. B"],
+    "palabras_esperadas": ["perfil", "egresado", "objetivos"],
+    "fuera_dominio": false
+  },
+  {
+    "id": "R14",
+    "consulta": "¿Hasta qué fecha hay plazo para solicitar traslado o doble titulación en 2026?",
+    "doc_esperado": "Acuerdo 004",
+    "citas_esperadas": ["Art. 3"],
+    "palabras_esperadas": ["traslado"],
+    "fuera_dominio": false
+  },
+  {
+    "id": "R15",
+    "consulta": "¿Cuándo inician y finalizan las clases del segundo periodo académico de 2026 en Manizales?",
+    "doc_esperado": "Acuerdo 004",
+    "citas_esperadas": ["Art. 1"],
+    "palabras_esperadas": ["clases", "2026"],
+    "fuera_dominio": false
+  },
+  {
+    "id": "R16",
+    "consulta": "¿Qué documentación se requiere para tramitar una cancelación de periodo académico o fuerza mayor?",
+    "doc_esperado": "Solicitudes estudiantiles",
+    "citas_esperadas": [],
+    "palabras_esperadas": ["cancelacion", "periodo", "solicitud"],
+    "fuera_dominio": false
+  },
+  {
+    "id": "R17",
+    "consulta": "¿Ante quién se radican los trámites de homologación o convalidación de asignaturas?",
+    "doc_esperado": "Solicitudes estudiantiles",
+    "citas_esperadas": [],
+    "palabras_esperadas": ["homologacion", "convalidacion"],
+    "fuera_dominio": false
+  },
+  {
+    "id": "R18",
+    "consulta": "¿Qué fechas tienen las sesiones del Consejo de Facultad de Administración en el segundo semestre de 2026?",
+    "doc_esperado": "CFA",
+    "citas_esperadas": ["Sesiones CFA 2026-2"],
+    "palabras_esperadas": ["consejo de facultad", "recepcion"],
+    "fuera_dominio": false
+  },
+  {
+    "id": "R19",
+    "consulta": "¿Cómo preparar una bandeja paisa tradicional con chicharrón y frijoles?",
+    "doc_esperado": "",
+    "citas_esperadas": [],
+    "palabras_esperadas": [],
+    "fuera_dominio": true
+  },
+  {
+    "id": "R20",
+    "consulta": "¿Quién ganó la copa mundial de fútbol en 2022 y cuál fue el marcador?",
+    "doc_esperado": "",
+    "citas_esperadas": [],
+    "palabras_esperadas": [],
+    "fuera_dominio": true
+  },
+  {
+    "id": "R21",
+    "consulta": "Dame una receta fácil de arroz con pollo y ensalada fresca",
+    "doc_esperado": "",
+    "citas_esperadas": [],
+    "palabras_esperadas": [],
+    "fuera_dominio": true
+  },
+  {
+    "id": "R22",
+    "consulta": "¿Cuál es la distancia de la Tierra a Marte en kilómetros?",
+    "doc_esperado": "",
+    "citas_esperadas": [],
+    "palabras_esperadas": [],
+    "fuera_dominio": true
+  }
+]
