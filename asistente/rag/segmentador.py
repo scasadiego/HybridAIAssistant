@@ -16,7 +16,7 @@ PATRON_CAPITULO = re.compile(
     r"(?m)^[ \t]*(?:CAP[IÍ]TULO|T[IÍ]TULO)\s+[IVXLC\d]+[^\n]*$"
 )
 PATRON_SECCION_PEP = re.compile(
-    r"(?m)^[ \t]*([A-Z](?:\.\d+)+|[A-Z])\.\s+(?!.*\s\d{1,3}$)[A-ZÁÉÍÓÚÜÑ][^\n]{3,90}$"
+    r"(?m)^[ \t]*([A-Z](?:\.\d+)+\.?|[A-Z]\.)\s+(?!.*\s\d{1,3}$)[A-ZÁÉÍÓÚÜÑ][^\n]{3,90}$"
 )
 PATRON_SECCION_NUM = re.compile(
     r"(?m)^[ \t]*(\d+\.\d+(?:\.\d+)?)\s+(?!.*\s\d{1,3}$)[A-ZÁÉÍÓÚÜÑ][^\n]{3,80}$"
@@ -216,7 +216,7 @@ def _segmentar_articulado(
 def _encontrar_secciones(texto: str) -> list[tuple[int, str]]:
     hallazgos: list[tuple[int, str]] = []
     for m in PATRON_SECCION_PEP.finditer(texto):
-        codigo = m.group(1).strip()
+        codigo = m.group(1).strip().rstrip(".")
         hallazgos.append((m.start(), f"Secc. {codigo}"))
     if not hallazgos:
         for m in PATRON_SECCION_NUM.finditer(texto):
