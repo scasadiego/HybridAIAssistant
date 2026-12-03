@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "modelo": "intfloat/multilingual-e5-small",
+  "dimension": 384,
+  "num_fragmentos": 297,
+  "archivos": {
+    "calendario.pdf": "7b65b99575ddfe1d048fa01766b27fc5f4ba72fd70f5621c0f25d72b49195524",
+    "mz.fad.1.004-269cronogramasesionescfa2026-2.pdf": "98f6bee3ea79b911f5172b48774ae95c0cda18833de499ef2556f1a15ec422cd",
+    "pep_administracionsistemasinformaticos.pdf": "9aa2daa9fde5b877f404e45bdef46592e00bafb8e23e482ef783b5cd6f1d8109",
+    "Reglamento.pdf": "c2808583787b2514a1d15f871da9923fae393a68d1e37ceb27c3a3ab366b5104",
+    "Trabajo de grado.pdf": "f180c1663305f22edf04260c92bfbca677c307dbb33cad3bb553766143902fef",
+    "tramitespregrado_24mar26.pdf": "39d43a927b50261ae1852d7a45b1e9ec536cc7624a968ca3c1106e0145ede264"
+  }
+}
