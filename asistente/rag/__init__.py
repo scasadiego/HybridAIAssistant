@@ -10,6 +10,7 @@ falla, se usa el recuperador léxico de respaldo.
 from __future__ import annotations
 
 import importlib
+import inspect
 import logging
 
 from ..config import NOMBRES_DOCUMENTOS, Configuracion
@@ -23,9 +24,11 @@ def crear_recuperador(config: Configuracion) -> tuple[Recuperador | None, str]:
     modulo, _, funcion = config.modulo_rag.partition(":")
     try:
         fabrica = getattr(importlib.import_module(modulo), funcion or "crear_recuperador")
-        recuperador = fabrica()
+        sig = inspect.signature(fabrica)
+        recuperador = fabrica(config) if len(sig.parameters) >= 1 else fabrica()
         if isinstance(recuperador, Recuperador):
-            return recuperador, f"RAG vectorial ({modulo})"
+            descripcion = getattr(recuperador, "descripcion", f"RAG vectorial ({modulo})")
+            return recuperador, descripcion
         log.warning("%s no cumple la interfaz Recuperador", config.modulo_rag)
     except ModuleNotFoundError:
         log.info("Módulo RAG %s no disponible; se usa el recuperador léxico", modulo)

@@ -74,9 +74,12 @@ class RecuperadorLexico:
                     )
         return cls(fragmentos)
 
-    def buscar(self, consulta: str, k: int = 4) -> list[Fragmento]:
+    def puntuar_todos(self, consulta: str) -> list[float]:
+        """Calcula el puntaje BM25 para cada fragmento manteniendo su orden original."""
         terminos = tokenizar(consulta)
-        puntajes = []
+        if not terminos or not self.fragmentos:
+            return [0.0] * len(self.fragmentos)
+        puntajes = [0.0] * len(self.fragmentos)
         for i, tf in enumerate(self._tf):
             largo = len(self._tokens[i])
             s = 0.0
@@ -84,8 +87,11 @@ class RecuperadorLexico:
                 if t in tf:
                     f = tf[t]
                     s += self._idf[t] * f * (self.k1 + 1) / (f + self.k1 * (1 - self.b + self.b * largo / self._prom))
-            if s > 0:
-                puntajes.append((s, i))
+            puntajes[i] = s
+        return puntajes
+
+    def buscar(self, consulta: str, k: int = 4) -> list[Fragmento]:
+        puntajes = [(s, i) for i, s in enumerate(self.puntuar_todos(consulta)) if s > 0]
         puntajes.sort(reverse=True)
         return [
             Fragmento(**{**self.fragmentos[i].__dict__, "puntaje": round(s, 3)}) for s, i in puntajes[:k]
