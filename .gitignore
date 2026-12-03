@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .streamlit/secrets.toml
+.coverage
+.hf_cache/
+*.egg-info/

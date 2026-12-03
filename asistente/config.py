@@ -38,6 +38,13 @@ class Configuracion:
         default_factory=lambda: os.getenv("ASISTENTE_RAG", "asistente.rag.vectorial:crear_recuperador")
     )
     fragmentos_k: int = field(default_factory=lambda: int(os.getenv("ASISTENTE_K", "4")))
+    modelo_embeddings: str = field(
+        default_factory=lambda: os.getenv("ASISTENTE_EMBEDDINGS", "intfloat/multilingual-e5-small")
+    )
+    directorio_indice: Path = field(
+        default_factory=lambda: Path(os.getenv("ASISTENTE_INDICE", RAIZ / "asistente" / "rag" / "indice"))
+    )
+    umbral_rag: float = field(default_factory=lambda: float(os.getenv("ASISTENTE_UMBRAL_RAG", "0.76")))
     fecha_fija: date | None = field(default_factory=_fecha_entorno)
 
     def fecha_consulta(self) -> date:
