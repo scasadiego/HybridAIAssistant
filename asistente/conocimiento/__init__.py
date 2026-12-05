@@ -1,3 +1,3 @@
-from .base import BaseConocimiento, SesionCFA, cargar_base
+from .base import Asignatura, BaseConocimiento, SesionCFA, cargar_base
 
-__all__ = ["BaseConocimiento", "SesionCFA", "cargar_base"]
+__all__ = ["Asignatura", "BaseConocimiento", "SesionCFA", "cargar_base"]
