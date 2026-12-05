@@ -106,6 +106,12 @@ TEMAS: tuple[Tema, ...] = (
           r"fin\w* (de )?clases", r"\bvence", r"traslado", r"doble titulacion", r"validaci", r"movilidad",
           r"\bnotas\b", r"calificaciones", r"adicion", r"academica especial", r"\bpae\b"),
          (), (), {}, (), "calendario academico 2026 segundo periodo"),
+    Tema("malla", "Malla curricular y prerrequisitos",
+         (r"prerrequisit", r"correquisit", r"malla curricular", r"plan de estudios",
+          r"(materias?|asignaturas?)\s+(tengo que|debo|hay que|necesito|se necesitan)\s+(pasar|aprobar|ver|cursar)",
+          r"para\s+(poder\s+)?(ver|cursar)\s+(la\s+)?(materia|asignatura)",
+          r"a\s+que\s+porcentaje\s+(puedo|se\s+puede)\s+(ver|cursar|inscribir)"),
+         (), (), {}, (), "malla curricular prerrequisitos plan de estudios asignaturas"),
 )
 
 TEMAS_POR_ID = {t.id: t for t in TEMAS}
@@ -156,6 +162,14 @@ def referencias(tema: str, base: BaseConocimiento) -> list[str]:
         ],
         "reserva_cupo": [
             f"Cada estudiante puede tener hasta {e['reservas_cupo_automaticas']} reservas de cupo; reservas adicionales las autoriza el Consejo de Facultad (Acuerdo 008, Art. 20).",
+        ],
+        "malla": [
+            f"Plan de estudios de ASI: {p['creditos_totales']} créditos totales "
+            f"({p['creditos_fundamentacion']} de fundamentación, {p['creditos_profesional']} del componente "
+            f"disciplinar o profesional y {p['creditos_libre_eleccion']} de libre elección) ({base.fuente_malla or base.fuente_plan}).",
+            f"Asignaturas con requisito de porcentaje del componente profesional en la malla ASI: "
+            f"Teoría de la Decisión y Aprendizaje (20 %, {math.ceil(0.2 * p['creditos_profesional'])} créditos), "
+            f"Práctica Profesional (80 %, {min_prof} créditos) y Trabajo de Grado (80 %, {min_prof} créditos, más Metodología de la Investigación).",
         ],
     }
     return datos.get(tema, [])

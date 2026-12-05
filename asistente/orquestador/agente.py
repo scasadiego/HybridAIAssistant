@@ -27,8 +27,18 @@ log = logging.getLogger(__name__)
 MARCAS_PERSONALES = re.compile(
     r"\b(tengo|tuve|llevo|mi|mis|estoy|cumplo|perdi|aprobe|he|me|puedo|podria|debo|quiero|necesito|voy)\b"
 )
-PREGUNTA_GENERAL = re.compile(r"\b(que|cual|cuales|cuanto|cuantos)\b.*\b(minimo|requisitos?|exige|se necesita|dice)\b")
+PREGUNTA_GENERAL = re.compile(
+    r"\b(que|cual|cuales|cuanto|cuantos)\b.*\b(minimo|requisitos?|prerrequisitos?|exige|se necesita|dice|materias?|asignaturas?|porcentaje)\b"
+    r"|\ba\s+que\s+porcentaje\b"
+)
+INICIO_NUEVA_PREGUNTA = re.compile(
+    r"^\s*(que|cual|cuales|cuanto|cuantos|cuando|como|donde|por que|a que|puedo|podria|se puede|hay que|debo|necesito|quiero saber)\b"
+)
 MAX_ACLARACIONES = 2
+
+
+def _es_nueva_pregunta(mensaje: str, texto_normalizado: str) -> bool:
+    return "?" in mensaje or "¿" in mensaje or bool(INICIO_NUEVA_PREGUNTA.search(texto_normalizado))
 
 
 @dataclass
@@ -89,7 +99,7 @@ class AgenteOrquestador:
         self.k = k
 
     def clasificar(self, mensaje: str, datos: dict | None = None) -> tuple[list[str], bool]:
-        """Detecta temas por patrones; si no hay coincidencias, intenta con el LLM."""
+        """Detecta temas por patrones; si no hay coincidencias, revisa malla o intenta con el LLM."""
         texto = normalizar(mensaje)
         temas = [t.id for t in TEMAS if t.coincide(texto)]
         if "cancelacion_periodo" in temas and "cancelacion" in temas:
@@ -98,8 +108,13 @@ class AgenteOrquestador:
             temas.remove("permanencia")
         if len(temas) > 1 and "calendario" in temas:
             temas.remove("calendario")
+        if len(temas) > 1 and "malla" in temas and any(t in temas for t in ("trabajo_grado", "practica")):
+            temas.remove("malla")
         if not temas and not datos:
-            temas = self._clasificar_llm(mensaje)
+            if self.base.buscar_asignaturas(mensaje):
+                temas = ["malla"]
+            else:
+                temas = self._clasificar_llm(mensaje)
         if not temas and datos:
             temas = self._temas_por_datos(datos)
         personal = bool(datos) or (bool(MARCAS_PERSONALES.search(texto)) and not PREGUNTA_GENERAL.search(texto))
@@ -131,7 +146,12 @@ class AgenteOrquestador:
 
     def responder(self, mensaje: str, estado: EstadoConversacion, fecha: date | None = None) -> Respuesta:
         fecha = fecha or date.today()
-        esperados = estado.pendiente.faltantes if estado.pendiente else None
+        texto_norm = normalizar(mensaje)
+        esperados = (
+            estado.pendiente.faltantes
+            if estado.pendiente and not _es_nueva_pregunta(mensaje, texto_norm)
+            else None
+        )
         datos = extraer(mensaje, esperados, anio=fecha.year)
         fecha = datos.pop("fecha_consulta", fecha)
         estado.perfil.update(datos)
@@ -141,7 +161,9 @@ class AgenteOrquestador:
         pregunta = mensaje
         intentos = 0
         if estado.pendiente:
-            continua = bool(datos) or not temas or set(temas) <= set(estado.pendiente.temas)
+            mismo_tema = bool(temas) and set(temas) <= set(estado.pendiente.temas)
+            respuesta_corta = not temas and not _es_nueva_pregunta(mensaje, texto_norm)
+            continua = bool(datos) or mismo_tema or respuesta_corta
             if continua:
                 temas, personal = estado.pendiente.temas, True
                 pregunta = estado.pendiente.pregunta
@@ -235,8 +257,16 @@ class AgenteOrquestador:
                      for d, i, f in self.base.plazos_abiertos(fecha)]
             if not datos:
                 datos = ["No hay plazos de solicitudes estudiantiles abiertos en la fecha de la consulta."]
+        if "malla" in temas:
+            encontradas = self.base.buscar_asignaturas(pregunta)
+            for asig in encontradas:
+                datos += self.base.resumen_prerrequisitos(asig)
+            if not encontradas:
+                datos += referencias("malla", self.base)
         if not hay_conclusiones:
             for t in temas:
+                if t == "malla":
+                    continue
                 datos += referencias(t, self.base)
         if datos and "calendario" in temas:
             datos.insert(0, f"Fecha de la consulta: {formatear_valor(fecha)} (periodo {self.base.periodo}).")
