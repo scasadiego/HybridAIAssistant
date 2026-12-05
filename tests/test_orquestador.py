@@ -161,3 +161,58 @@ def test_plantilla_ordena_por_severidad():
 
 def test_fechas_mencionadas():
     assert fechas_mencionadas("hasta el 11 de diciembre y el 3/12") == {(11, 12), (3, 12)}
+
+
+@pytest.mark.parametrize("mensaje", [
+    "que materias tengo que pasar para poder ver formulacion de proyectos",
+    "que materias tengo que pasar para poder ver la materia formulacion y evaluacion de proyectos",
+])
+def test_prerrequisitos_formulacion_de_proyectos(agente, mensaje):
+    estado = EstadoConversacion()
+    r = agente.responder(mensaje, estado, FECHA_PROPUESTA)
+    assert r.temas == ["malla"]
+    assert r.modo == "rag"
+    assert r.caso_personal is False
+    assert estado.pendiente is None
+    evidencia = " ".join(r.datos_referencia)
+    assert "Administración Financiera" in evidencia
+    assert "Contabilidad y Costos" in evidencia
+
+
+def test_porcentaje_metodologia_de_la_investigacion(agente):
+    estado = EstadoConversacion()
+    r = agente.responder("a que porcentaje puedo ver metodologia de la investigacion", estado, FECHA_PROPUESTA)
+    assert r.temas == ["malla"]
+    assert r.modo == "rag"
+    assert r.caso_personal is False
+    assert estado.pendiente is None
+    evidencia = " ".join(r.datos_referencia)
+    assert "Estadística I" in evidencia
+    assert "no exige un porcentaje mínimo de créditos" in evidencia
+
+
+def test_porcentaje_teoria_de_la_decision(agente):
+    r = agente.responder("¿Qué prerrequisitos tiene Teoría de la Decisión y Aprendizaje?", EstadoConversacion(), FECHA_PROPUESTA)
+    assert r.temas == ["malla"]
+    evidencia = " ".join(r.datos_referencia)
+    assert "20 %" in evidencia
+    assert "17 de 82" in evidencia
+
+
+def test_nueva_pregunta_general_abandona_aclaracion_sin_contaminar_perfil(agente):
+    estado = EstadoConversacion()
+    r1 = agente.responder("Quiero inscribir menos de 10 créditos", estado, FECHA_PROPUESTA)
+    assert r1.modo == "aclaracion" and r1.temas == ["carga_minima"]
+
+    r2 = agente.responder("¿Qué dice el estatuto sobre las evaluaciones supletorias?", estado, FECHA_PROPUESTA)
+    assert r2.modo == "rag" and r2.temas == []
+    assert estado.pendiente is None
+    assert estado.perfil == {}
+
+    # Incluso una pregunta nueva con un número o "no" no debe capturarse como respuesta corta de aclaración.
+    r3 = agente.responder("Quiero inscribir menos de 10 créditos", estado, FECHA_PROPUESTA)
+    assert r3.modo == "aclaracion"
+    r4 = agente.responder("¿Qué prerrequisitos tiene Estadística 1?", estado, FECHA_PROPUESTA)
+    assert r4.temas == ["malla"] and r4.modo == "rag"
+    assert estado.pendiente is None
+    assert "creditos_inscritos" not in estado.perfil
