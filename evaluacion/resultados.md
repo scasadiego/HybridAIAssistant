@@ -1,7 +1,7 @@
 # Resultados de la evaluación
 
 - Casos: 22 (4 con aclaración multiturno)
-- Recuperador: FAISS híbrido · multilingual-e5-small (297 fragmentos)
+- Recuperador: FAISS híbrido · multilingual-e5-small (307 fragmentos)
 - Redacción: LLM local (qwen2.5:7b)
 - Enrutamiento correcto (tema): 100%
 - Ruta correcta (RAG / reglas / híbrida): 100%

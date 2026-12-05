@@ -15,12 +15,18 @@ PATRON_PARAGRAFO = re.compile(
 PATRON_CAPITULO = re.compile(
     r"(?m)^[ \t]*(?:CAP[IÍ]TULO|T[IÍ]TULO)\s+[IVXLC\d]+[^\n]*$"
 )
+PATRON_NOTA_VIGENCIA = re.compile(
+    r"(?m)^[ \t]*Notas?\s+de\s+vigencia\b[^\n]*",
+    re.IGNORECASE,
+)
+PATRON_TRAMITE = re.compile(r"(?m)^TRÁMITE:\s*(.+)$")
 PATRON_SECCION_PEP = re.compile(
     r"(?m)^[ \t]*([A-Z](?:\.\d+)+\.?|[A-Z]\.)\s+(?!.*\s\d{1,3}$)[A-ZÁÉÍÓÚÜÑ][^\n]{3,90}$"
 )
 PATRON_SECCION_NUM = re.compile(
     r"(?m)^[ \t]*(\d+\.\d+(?:\.\d+)?)\s+(?!.*\s\d{1,3}$)[A-ZÁÉÍÓÚÜÑ][^\n]{3,80}$"
 )
+_CIERRES_NO_CAPITULO = ("PUBLÍQUESE", "PUBLIQUESE", "COMUNÍQUESE", "COMUNIQUESE", "CÚMPLASE", "CUMPLASE", "DADO EN")
 
 
 @dataclass(frozen=True)
@@ -122,8 +128,18 @@ def _resumen_articulo(texto_art: str, num: str) -> str:
     return f"[Art. {num}: {primera}]"
 
 
-def _separar_capitulo_final(bloque: str) -> tuple[str, str]:
+def _es_encabezado_jerarquico(linea: str) -> bool:
+    if PATRON_CAPITULO.match(linea):
+        return True
+    if not (linea.isupper() and 4 <= len(linea) <= 100 and not linea.endswith(".")):
+        return False
+    return not any(linea.startswith(cierre) for cierre in _CIERRES_NO_CAPITULO)
+
+
+def _separar_capitulo_final(bloque: str, es_ultimo: bool = False) -> tuple[str, str]:
     """Si un bloque termina con encabezados CAPÍTULO/TÍTULO del siguiente bloque, los separa."""
+    if es_ultimo:
+        return bloque.strip(), ""
     lineas = bloque.splitlines()
     cola: list[str] = []
     while lineas:
@@ -131,11 +147,81 @@ def _separar_capitulo_final(bloque: str) -> tuple[str, str]:
         if not ultima:
             lineas.pop()
             continue
-        if PATRON_CAPITULO.match(ultima) or (ultima.isupper() and 4 <= len(ultima) <= 65 and not ultima.endswith(".")):
+        if _es_encabezado_jerarquico(ultima):
             cola.insert(0, lineas.pop())
         else:
             break
     return "\n".join(lineas).strip(), "\n".join(cola).strip()
+
+
+def _actualizar_jerarquia(encabezado: str, capitulo_actual: str, seccion_actual: str) -> tuple[str, str]:
+    for linea in encabezado.splitlines():
+        limpia = linea.strip()
+        if not limpia:
+            continue
+        if PATRON_CAPITULO.match(limpia):
+            capitulo_actual = limpia
+            seccion_actual = ""
+        else:
+            seccion_actual = limpia
+    return capitulo_actual, seccion_actual
+
+
+def _contexto_jerarquico(capitulo_actual: str, seccion_actual: str) -> str:
+    partes = [p for p in (capitulo_actual, seccion_actual) if p]
+    return f"[{' · '.join(partes)}]" if partes else ""
+
+
+def _emitir_cuerpo_articulo(
+    doc: DocumentoExtraido,
+    mapa: _MapaPaginas,
+    inicio: int,
+    cuerpo_base: str,
+    cuerpo_con_ctx: str,
+    num: str,
+    etiqueta: str,
+    max_chars: int,
+    solapamiento: int,
+    min_chars: int,
+    fragmentos: list[Fragmento],
+) -> None:
+    pagina_inicio = mapa.pagina_en(inicio)
+    if len(cuerpo_con_ctx) <= max_chars:
+        if len(cuerpo_con_ctx) >= min_chars:
+            fragmentos.append(Fragmento(cuerpo_con_ctx, doc.documento, pagina_inicio, etiqueta))
+        return
+
+    pars = list(PATRON_PARAGRAFO.finditer(cuerpo_con_ctx))
+    if pars:
+        ctx = _resumen_articulo(cuerpo_base, num)
+        parte_base = cuerpo_con_ctx[: pars[0].start()].strip()
+        if len(parte_base) >= min_chars:
+            for sub_i, trozo in enumerate(_trocear_con_solapamiento(parte_base, max_chars, solapamiento)):
+                contenido = trozo if sub_i == 0 or trozo.startswith(ctx) else f"{ctx}\n{trozo}"
+                if len(contenido) >= min_chars:
+                    fragmentos.append(Fragmento(contenido, doc.documento, pagina_inicio, etiqueta))
+
+        for p_idx, pm in enumerate(pars):
+            p_ini = pm.start()
+            p_fin = pars[p_idx + 1].start() if p_idx + 1 < len(pars) else len(cuerpo_con_ctx)
+            texto_par = cuerpo_con_ctx[p_ini:p_fin].strip()
+            if len(texto_par) < min_chars:
+                continue
+            suf = pm.group(1)
+            if suf:
+                etiq_par = f"Art. {num}, Par. {suf.title() if not suf.isdigit() else suf}"
+            else:
+                etiq_par = f"Art. {num}, Par."
+            pag_par = mapa.pagina_en(inicio + max(0, p_ini - (len(cuerpo_con_ctx) - len(cuerpo_base))))
+            for trozo in _trocear_con_solapamiento(texto_par, max_chars, solapamiento, prefijo=ctx):
+                if len(trozo) >= min_chars:
+                    fragmentos.append(Fragmento(trozo, doc.documento, pag_par, etiq_par))
+    else:
+        ctx = _resumen_articulo(cuerpo_base, num)
+        for sub_i, trozo in enumerate(_trocear_con_solapamiento(cuerpo_con_ctx, max_chars, solapamiento)):
+            contenido = trozo if sub_i == 0 or trozo.startswith(ctx) else f"{ctx}\n{trozo}"
+            if len(contenido) >= min_chars:
+                fragmentos.append(Fragmento(contenido, doc.documento, pagina_inicio, etiqueta))
 
 
 def _segmentar_articulado(
@@ -157,63 +243,80 @@ def _segmentar_articulado(
             if len(trozo) >= min_chars:
                 fragmentos.append(Fragmento(trozo, doc.documento, pag_pre, "Preámbulo"))
 
-    encabezado_pendiente = cap_inicial
+    capitulo_actual, seccion_actual = _actualizar_jerarquia(cap_inicial, "", "")
     for idx, match in enumerate(matches):
         inicio = match.start()
         fin = matches[idx + 1].start() if idx + 1 < len(matches) else len(texto)
         num = match.group(1)
         bloque_bruto = texto[inicio:fin].strip()
-        cuerpo, siguiente_cap = _separar_capitulo_final(bloque_bruto)
+        es_ultimo = idx == len(matches) - 1
+        cuerpo, siguiente_cap = _separar_capitulo_final(bloque_bruto, es_ultimo=es_ultimo)
         if not cuerpo:
             cuerpo = bloque_bruto
             siguiente_cap = ""
 
-        cuerpo_con_cap = f"{encabezado_pendiente}\n{cuerpo}".strip() if encabezado_pendiente else cuerpo
-        encabezado_pendiente = siguiente_cap
-        pagina_inicio = mapa.pagina_en(inicio)
+        contexto = _contexto_jerarquico(capitulo_actual, seccion_actual)
+        cuerpo_con_ctx = f"{contexto}\n{cuerpo}".strip() if contexto else cuerpo
         etiqueta = f"Art. {num}"
 
-        if len(cuerpo_con_cap) <= max_chars:
-            if len(cuerpo_con_cap) >= min_chars:
-                fragmentos.append(Fragmento(cuerpo_con_cap, doc.documento, pagina_inicio, etiqueta))
-            continue
-
-        pars = list(PATRON_PARAGRAFO.finditer(cuerpo_con_cap))
-        if pars:
-            ctx = _resumen_articulo(cuerpo, num)
-            parte_base = cuerpo_con_cap[: pars[0].start()].strip()
-            if len(parte_base) >= min_chars:
-                for sub_i, trozo in enumerate(_trocear_con_solapamiento(parte_base, max_chars, solapamiento)):
-                    contenido = trozo if sub_i == 0 or trozo.startswith(ctx) else f"{ctx}\n{trozo}"
-                    if len(contenido) >= min_chars:
-                        fragmentos.append(Fragmento(contenido, doc.documento, pagina_inicio, etiqueta))
-
-            for p_idx, pm in enumerate(pars):
-                p_ini = pm.start()
-                p_fin = pars[p_idx + 1].start() if p_idx + 1 < len(pars) else len(cuerpo_con_cap)
-                texto_par = cuerpo_con_cap[p_ini:p_fin].strip()
-                if len(texto_par) < min_chars:
-                    continue
-                suf = pm.group(1)
-                if suf:
-                    etiq_par = f"Art. {num}, Par. {suf.title() if not suf.isdigit() else suf}"
-                else:
-                    etiq_par = f"Art. {num}, Par."
-                pag_par = mapa.pagina_en(inicio + max(0, p_ini - (len(cuerpo_con_cap) - len(cuerpo))))
-                for trozo in _trocear_con_solapamiento(texto_par, max_chars, solapamiento, prefijo=ctx):
+        m_vig = PATRON_NOTA_VIGENCIA.search(cuerpo_con_ctx) if len(cuerpo_con_ctx) > max_chars else None
+        if m_vig:
+            parte_normativa = cuerpo_con_ctx[: m_vig.start()].strip()
+            parte_vigencia = cuerpo_con_ctx[m_vig.start() :].strip()
+            if len(parte_normativa) >= min_chars:
+                _emitir_cuerpo_articulo(
+                    doc,
+                    mapa,
+                    inicio,
+                    cuerpo,
+                    parte_normativa,
+                    num,
+                    etiqueta,
+                    max_chars,
+                    solapamiento,
+                    min_chars,
+                    fragmentos,
+                )
+            if len(parte_vigencia) >= min_chars:
+                ctx_vig = _resumen_articulo(cuerpo, num)
+                pag_vig = mapa.pagina_en(inicio + max(0, m_vig.start() - (len(cuerpo_con_ctx) - len(cuerpo))))
+                for trozo in _trocear_con_solapamiento(parte_vigencia, max_chars, solapamiento, prefijo=ctx_vig):
                     if len(trozo) >= min_chars:
-                        fragmentos.append(Fragmento(trozo, doc.documento, pag_par, etiq_par))
+                        fragmentos.append(Fragmento(trozo, doc.documento, pag_vig, f"Art. {num}, Nota de vigencia"))
         else:
-            ctx = f"[Art. {num}]"
-            for sub_i, trozo in enumerate(_trocear_con_solapamiento(cuerpo_con_cap, max_chars, solapamiento)):
-                contenido = trozo if sub_i == 0 or trozo.startswith(ctx) else f"{ctx}\n{trozo}"
-                if len(contenido) >= min_chars:
-                    fragmentos.append(Fragmento(contenido, doc.documento, pagina_inicio, etiqueta))
+            _emitir_cuerpo_articulo(
+                doc,
+                mapa,
+                inicio,
+                cuerpo,
+                cuerpo_con_ctx,
+                num,
+                etiqueta,
+                max_chars,
+                solapamiento,
+                min_chars,
+                fragmentos,
+            )
+
+        capitulo_actual, seccion_actual = _actualizar_jerarquia(siguiente_cap, capitulo_actual, seccion_actual)
 
     return fragmentos
 
 
+def _etiqueta_tramite(titulo: str) -> str:
+    limpio = re.sub(r"\s+", " ", titulo).strip()
+    limpio = re.sub(r"\bde el 50%", "del 50%", limpio, flags=re.IGNORECASE)
+    if len(limpio) > 100:
+        corte = limpio.rfind(" ", 0, 99)
+        limpio = limpio[: corte if corte > 50 else 99].rstrip(" ,;.") + "…"
+    return f"Trámite: {limpio}"
+
+
 def _encontrar_secciones(texto: str) -> list[tuple[int, str]]:
+    tramites = [(m.start(), _etiqueta_tramite(m.group(1))) for m in PATRON_TRAMITE.finditer(texto)]
+    if tramites:
+        return tramites
+
     hallazgos: list[tuple[int, str]] = []
     for m in PATRON_SECCION_PEP.finditer(texto):
         codigo = m.group(1).strip().rstrip(".")

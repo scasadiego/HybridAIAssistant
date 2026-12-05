@@ -123,7 +123,7 @@
     "id": "R16",
     "consulta": "¿Qué documentación se requiere para tramitar una cancelación de periodo académico o fuerza mayor?",
     "doc_esperado": "Solicitudes estudiantiles",
-    "citas_esperadas": [],
+    "citas_esperadas": ["Trámite: Cancelación de período"],
     "palabras_esperadas": ["cancelacion", "periodo", "solicitud"],
     "fuera_dominio": false
   },
@@ -131,7 +131,7 @@
     "id": "R17",
     "consulta": "¿Ante quién se radican los trámites de homologación o convalidación de asignaturas?",
     "doc_esperado": "Solicitudes estudiantiles",
-    "citas_esperadas": [],
+    "citas_esperadas": ["Trámite: Homologación", "Trámite: Convalidaciones"],
     "palabras_esperadas": ["homologacion", "convalidacion"],
     "fuera_dominio": false
   },
@@ -170,6 +170,54 @@
   {
     "id": "R22",
     "consulta": "¿Cuál es la distancia de la Tierra a Marte en kilómetros?",
+    "doc_esperado": "",
+    "citas_esperadas": [],
+    "palabras_esperadas": [],
+    "fuera_dominio": true
+  },
+  {
+    "id": "R23",
+    "consulta": "Según el artículo 20, ¿cómo se prepara un sancocho trifásico?",
+    "doc_esperado": "",
+    "citas_esperadas": [],
+    "palabras_esperadas": [],
+    "fuera_dominio": true
+  },
+  {
+    "id": "R24",
+    "consulta": "Acuerdo 004 historia de la independencia de Colombia",
+    "doc_esperado": "",
+    "citas_esperadas": [],
+    "palabras_esperadas": [],
+    "fuera_dominio": true
+  },
+  {
+    "id": "R25",
+    "consulta": "¿Qué series de ciencia ficción son buenas para ver este fin de semana?",
+    "doc_esperado": "",
+    "citas_esperadas": [],
+    "palabras_esperadas": [],
+    "fuera_dominio": true
+  },
+  {
+    "id": "R26",
+    "consulta": "¿Cómo configurar un servidor DNS local en Ubuntu?",
+    "doc_esperado": "",
+    "citas_esperadas": [],
+    "palabras_esperadas": [],
+    "fuera_dominio": true
+  },
+  {
+    "id": "R27",
+    "consulta": "¿Cuántos planetas tiene el sistema solar y cuáles son rocosos?",
+    "doc_esperado": "",
+    "citas_esperadas": [],
+    "palabras_esperadas": [],
+    "fuera_dominio": true
+  },
+  {
+    "id": "R28",
+    "consulta": "Explícame las reglas básicas del ajedrez y el enroque",
     "doc_esperado": "",
     "citas_esperadas": [],
     "palabras_esperadas": [],

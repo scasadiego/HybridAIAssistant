@@ -4,12 +4,17 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
+pytest.importorskip("pypdf")
+
 from asistente.config import NOMBRES_DOCUMENTOS
 from asistente.rag.extraccion import (
     DocumentoExtraido,
     PaginaExtraida,
     eliminar_bordes_repetidos,
     extraer_directorio,
+    limpiar_texto_ocr,
     limpiar_texto_pagina,
 )
 from asistente.rag.segmentador import segmentar_documento, segmentar_documentos
@@ -102,7 +107,74 @@ def test_segmentacion_por_secciones_para_pep():
     assert "Secc. C.2" in etiquetas
 
 
+def test_limpiar_texto_ocr_separa_palabras_y_corrige_ruido():
+    crudo = (
+        "SecretariadeFacultad | FacultaddeAdministracion | SedeManizales\n"
+        "Manizales,09dejuliode2026\n"
+        "El Consejo de Administracion acord6 las fechas.\n"
+        "Miercoles, 15 de julio | Miércoles,z 22 de julio | JULIO16 | D0CENTES DE NAC1ON"
+    )
+    limpio = limpiar_texto_ocr(crudo)
+    assert "SecretariadeFacultad" not in limpio
+    assert "Secretaria de Facultad" in limpio
+    assert "Facultad de Administracion" in limpio
+    assert "Sede Manizales" in limpio
+    assert "09 de julio de 2026" in limpio
+    assert "acordó" in limpio
+    assert "Miércoles,z" not in limpio
+    assert "Miércoles, 22 de julio" in limpio
+    assert "JULIO 16" in limpio
+    assert "DOCENTES DE NACION" in limpio
+
+
+def test_capitulo_se_propaga_a_articulos_cortos_y_separa_vigencia():
+    nota = "Nota de vigencia:\n" + "\n".join(
+        f"La Resolución {i} de 202{i % 6} exceptuó el artículo 10 para el periodo correspondiente."
+        for i in range(1, 14)
+    )
+    p1 = (
+        "ARTÍCULO 1. Disposición inicial del estatuto estudiantil universitario.\n"
+        "CAPÍTULO I\n"
+        "DE LA INSCRIPCIÓN\n"
+        "ARTÍCULO 8. Definición de inscripción académica del estudiante.\n"
+        "ARTÍCULO 10. En cada período académico los estudiantes de pregrado deberán inscribir diez (10) créditos como mínimo.\n"
+        "PARÁGRAFO. Los Consejos de Facultad podrán autorizar menos créditos.\n"
+        f"{nota}\n"
+        "ARTÍCULO 11. Cupo adicional de créditos para inscripción de asignaturas."
+    )
+    doc = _doc_sintetico([p1])
+    frags = segmentar_documento(doc, max_chars=700, min_chars=20)
+    art10 = [f for f in frags if f.articulo == "Art. 10"]
+    assert len(art10) == 1
+    assert "DE LA INSCRIPCIÓN" in art10[0].texto
+    assert "diez (10) créditos como mínimo" in art10[0].texto
+    assert "PARÁGRAFO" in art10[0].texto
+    assert any(f.articulo == "Art. 10, Nota de vigencia" for f in frags)
+
+
+def test_etiquetado_de_tramites_por_tipo_de_solicitud():
+    p1 = (
+        "TRÁMITE: Autorización para cursar menos de la carga mínima\n"
+        "Asunto: Permitir inscribir menos de diez créditos.\n"
+        "Trámite: Solicitud por el SIA.\n"
+        "Normativa: Acuerdo 008 de 2008, Art. 10.\n\n"
+        "TRÁMITE: Reingreso\n"
+        "Asunto: Proceso para continuar estudios tras pérdida de calidad.\n"
+        "Trámite: Solicitud por el SIA opción Reingreso.\n"
+        "Normativa: Acuerdo 008 de 2008, Art. 46."
+    )
+    doc = _doc_sintetico([p1], archivo="tramites.pdf", documento="Solicitudes estudiantiles")
+    frags = segmentar_documento(doc, max_chars=1100, min_chars=25)
+    etiquetas = [f.articulo for f in frags]
+    assert "Trámite: Autorización para cursar menos de la carga mínima" in etiquetas
+    assert "Trámite: Reingreso" in etiquetas
+
+
+@pytest.mark.slow
 def test_extraccion_y_segmentacion_documentos_oficiales():
+    pytest.importorskip("pypdfium2")
+    pytest.importorskip("rapidocr_onnxruntime")
+
     ruta_docs = Path(__file__).resolve().parent.parent / "Documentos RAG"
     docs = extraer_directorio(ruta_docs, NOMBRES_DOCUMENTOS)
     assert len(docs) == 6
@@ -114,3 +186,10 @@ def test_extraccion_y_segmentacion_documentos_oficiales():
     nombres_esperados = set(NOMBRES_DOCUMENTOS.values())
     assert {f.documento for f in frags} == nombres_esperados
     assert all(f.texto.strip() and f.pagina is not None and f.cita() for f in frags)
+
+    tram_frags = [f for f in frags if "Solicitudes" in f.documento]
+    assert tram_frags and all((f.articulo or "").startswith("Trámite: ") for f in tram_frags)
+
+    cfa_texto = "\n".join(f.texto for f in frags if "CFA" in f.documento)
+    assert "SecretariadeFacultad" not in cfa_texto
+    assert "Miércoles,z" not in cfa_texto

@@ -44,7 +44,7 @@ class Configuracion:
     directorio_indice: Path = field(
         default_factory=lambda: Path(os.getenv("ASISTENTE_INDICE", RAIZ / "asistente" / "rag" / "indice"))
     )
-    umbral_rag: float = field(default_factory=lambda: float(os.getenv("ASISTENTE_UMBRAL_RAG", "0.815")))
+    umbral_rag: float = field(default_factory=lambda: float(os.getenv("ASISTENTE_UMBRAL_RAG", "0.840")))
     fecha_fija: date | None = field(default_factory=_fecha_entorno)
 
     def fecha_consulta(self) -> date:

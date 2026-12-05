@@ -15,7 +15,10 @@ class CodificadorEmbeddings:
 
         self.modelo = modelo
         self._es_e5 = "e5" in modelo.lower()
-        self._st = SentenceTransformer(modelo)
+        try:
+            self._st = SentenceTransformer(modelo, local_files_only=True)
+        except Exception:
+            self._st = SentenceTransformer(modelo)
 
     @property
     def modelo_corto(self) -> str:

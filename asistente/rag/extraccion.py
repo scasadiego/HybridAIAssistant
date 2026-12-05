@@ -19,7 +19,7 @@ log = logging.getLogger(__name__)
 
 MIN_CARACTERES_ALFANUM = 40
 PATRON_NUMERO_PAGINA = re.compile(
-    r"^(?:p[áa]gina|p[áa]g\.?)?\s*\d{1,3}(?:\s*(?:de|/)\s*\d{1,3})?$",
+    r"^[\[\(\-\s]*(?:p[áa]gina|p[áa]g\.?)?\s*\d{1,3}(?:\s*(?:de|/)\s*\d{1,3})?[\]\)\-\s]*$",
     re.IGNORECASE,
 )
 PATRON_ENCABEZADO_ESTRUCTURAL = re.compile(
@@ -28,6 +28,27 @@ PATRON_ENCABEZADO_ESTRUCTURAL = re.compile(
 )
 PATRON_GUION_CORTE = re.compile(r"([A-Za-zÁÉÍÓÚÜÑáéíóúüñ])-\s*\n\s*([a-záéíóúüñ])")
 PATRON_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\xad]")
+
+_MESES_OCR = (
+    r"(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)"
+)
+_DIAS_OCR = r"(?:Lunes|Martes|Mi[ée]rcoles|Jueves|Viernes|S[áa]bado|Domingo)"
+_PREP_ENLACE_OCR = r"(?:de|del|en|la|las|los|el|al|por|para|con|y)"
+_REEMPLAZOS_OCR_EXACTOS = (
+    ("DECOLOMBIA", "DE COLOMBIA"),
+    ("FECHASESIONES", "FECHA SESIONES"),
+    ("SESIONESCUABY", "SESIONES CUAB Y"),
+    ("SESIONESCFA", "SESIONES CFA"),
+    ("CUABY", "CUAB Y"),
+    ("ACTASEN", "ACTAS EN"),
+    ("ENSISTEMA", "EN SISTEMA"),
+    ("HASTALAS", "HASTA LAS"),
+    ("SECRETARIAFA", "SECRETARIA FA"),
+    ("VACACIONESDOCENTESY", "VACACIONES DOCENTES Y"),
+    ("VACACIONESADMINISTRATIVOS", "VACACIONES ADMINISTRATIVOS"),
+    ("YCOLECTIVO", "Y COLECTIVO"),
+)
+_ENCABEZADO_TRAMITES = ["tipo de solicitud", "asunto", "tramite", "documentacion", "normativa"]
 
 
 @dataclass(frozen=True)
@@ -87,8 +108,8 @@ def eliminar_bordes_repetidos(paginas: list[str]) -> list[str]:
 
     repetidas_top: set[str] = set()
     repetidas_bot: set[str] = set()
-    if len(paginas) >= 4:
-        umbral = max(3, len(paginas) // 3)
+    if len(paginas) >= 2:
+        umbral = len(paginas) if len(paginas) < 4 else max(3, len(paginas) // 3)
         conteo_top: Counter[str] = Counter()
         conteo_bot: Counter[str] = Counter()
         for pg in paginas:
@@ -128,8 +149,40 @@ def _obtener_ocr():
     return RapidOCR()
 
 
-def _agrupar_cajas_ocr(detecciones: list, tolerancia_y: float = 16.0) -> str:
-    items: list[tuple[float, float, str]] = []
+def limpiar_texto_ocr(texto: str) -> str:
+    """Corrige artefactos típicos de OCR en documentos institucionales en español."""
+    if not texto:
+        return ""
+    texto = texto.replace("，", ",").replace("：", ":").replace("；", ";")
+    texto = re.sub(r"(?<=[a-záéíóúüñ])6(?=(?:n\b|\s|$|[.,;:]))", "ó", texto)
+    texto = re.sub(r"(?<=[A-ZÁÉÍÓÚÜÑ])0(?=[A-ZÁÉÍÓÚÜÑ])", "O", texto)
+    texto = re.sub(r"(?<=[A-ZÁÉÍÓÚÜÑ])1(?=[A-ZÁÉÍÓÚÜÑ])", "I", texto)
+    texto = re.sub(r"(\d:)0[oO]\b", r"\g<1>00", texto)
+    texto = re.sub(rf"\b({_DIAS_OCR}),\s*[zZ]\b", r"\1,", texto)
+    texto = re.sub(r"\s*[)\]]\s*\bde\b", " de", texto)
+    texto = re.sub(r"\b0?(\d)(?:\s*\|\s*|\s+)\1\s*de\b", r"0\1 de", texto)
+    texto = re.sub(r"([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]),(?=[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9])", r"\1, ", texto)
+    for _ in range(2):
+        texto = re.sub(
+            rf"([a-záéíóúüñ]{{2,}}?)({_PREP_ENLACE_OCR})([A-ZÁÉÍÓÚÜÑ][a-záéíóúüñ])",
+            r"\1 \2 \3",
+            texto,
+        )
+    texto = re.sub(r"\b(de|del|en|al|por|para)([A-ZÁÉÍÓÚÜÑ][a-záéíóúüñ]{2,})", r"\1 \2", texto)
+    texto = re.sub(r"([a-záéíóúüñ])([A-ZÁÉÍÓÚÜÑ])", r"\1 \2", texto)
+    for pegado, separado in _REEMPLAZOS_OCR_EXACTOS:
+        texto = texto.replace(pegado, separado)
+    texto = re.sub(r"([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{2,})(\d)", r"\1 \2", texto)
+    texto = re.sub(r"(\d)([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{2,})", r"\1 \2", texto)
+    texto = re.sub(rf"(?i)\b([Aa])({_MESES_OCR})\b", r"\1 \2", texto)
+    texto = re.sub(rf"(?i)\bde({_MESES_OCR})(?=de\b|\b)", r"de \1", texto)
+    texto = re.sub(rf"(?i)\b({_MESES_OCR})de\b", r"\1 de", texto)
+    texto = re.sub(r"[ \t]+", " ", texto)
+    return texto
+
+
+def _agrupar_cajas_ocr(detecciones: list, tolerancia_y: float = 16.0, brecha_columna: float = 35.0) -> str:
+    items: list[tuple[float, float, float, str]] = []
     for box, texto, puntaje in detecciones:
         if float(puntaje) < 0.5:
             continue
@@ -138,20 +191,26 @@ def _agrupar_cajas_ocr(detecciones: list, tolerancia_y: float = 16.0) -> str:
             continue
         xs = [p[0] for p in box]
         ys = [p[1] for p in box]
-        items.append((sum(ys) / 4.0, min(xs), limpio))
+        items.append((sum(ys) / 4.0, min(xs), max(xs), limpio))
 
     items.sort(key=lambda t: t[0])
     filas: list[list] = []
-    for yc, xl, txt in items:
+    for yc, xl, xr, txt in items:
         if filas and abs(yc - filas[-1][0]) <= tolerancia_y:
-            filas[-1][1].append((xl, txt))
+            filas[-1][1].append((xl, xr, txt))
         else:
-            filas.append([yc, [(xl, txt)]])
+            filas.append([yc, [(xl, xr, txt)]])
 
     lineas: list[str] = []
     for _, celdas in filas:
         celdas.sort(key=lambda c: c[0])
-        lineas.append(" | ".join(c[1] for c in celdas) if len(celdas) > 1 else celdas[0][1])
+        partes = [celdas[0][2]]
+        max_prev = celdas[0][1]
+        for xl, xr, txt in celdas[1:]:
+            sep = " | " if (xl - max_prev) >= brecha_columna else " "
+            partes.append(sep + txt)
+            max_prev = max(max_prev, xr)
+        lineas.append("".join(partes))
     return "\n".join(lineas)
 
 
@@ -181,6 +240,86 @@ def _contar_alfanum(texto: str) -> int:
     return len(re.findall(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9]", texto))
 
 
+def _norm_encabezado_tabla(texto: str) -> str:
+    s = unicodedata.normalize("NFD", texto.lower())
+    s = "".join(c for c in s if unicodedata.category(c) != "Mn")
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _extraer_tabla_tramites_pagina(pagina) -> str | None:
+    """Extrae filas estructuradas cuando una página corresponde a la tabla de trámites VRA."""
+    bloques: list[tuple[float, float, list[str]]] = []
+
+    def visitor(text, cm, _tm, _font_dict, _font_size):
+        t = re.sub(r"\s+", " ", text or "").strip()
+        if not t:
+            return
+        cx, cy = round(float(cm[4]), 1), round(float(cm[5]), 1)
+        if bloques and bloques[-1][0] == cx and bloques[-1][1] == cy:
+            bloques[-1][2].append(t)
+        else:
+            bloques.append((cx, cy, [t]))
+
+    pagina.extract_text(visitor_text=visitor)
+    if len(bloques) < 6:
+        return None
+
+    celdas = [(cx, cy, limpiar_texto_pagina(" ".join(lineas))) for cx, cy, lineas in bloques]
+    inicio_tabla = None
+    x_tipo = 0.0
+    for idx in range(len(celdas) - len(_ENCABEZADO_TRAMITES) + 1):
+        ventana = [_norm_encabezado_tabla(celdas[idx + j][2]) for j in range(len(_ENCABEZADO_TRAMITES))]
+        if ventana == _ENCABEZADO_TRAMITES:
+            inicio_tabla = idx + len(_ENCABEZADO_TRAMITES)
+            x_tipo = celdas[idx][0]
+            break
+
+    if inicio_tabla is None:
+        return None
+
+    filas_crudo: list[list[str]] = []
+    observaciones: list[str] = []
+    for cx, _cy, txt in celdas[inicio_tabla:]:
+        if not txt:
+            continue
+        low = txt.lower()
+        if low.startswith("vicerrectoría académica") or low.startswith("actualizado:"):
+            continue
+        if low.startswith("observación:"):
+            observaciones.append(txt)
+            continue
+        es_inicio_fila = (abs(cx - x_tipo) <= 3.0) if x_tipo > 0 else (cx < -1.0)
+        if es_inicio_fila or not filas_crudo:
+            filas_crudo.append([txt])
+        else:
+            filas_crudo[-1].append(txt)
+
+    if not filas_crudo:
+        return None
+
+    salida: list[str] = []
+    for fila in filas_crudo:
+        tipo = re.sub(r"\s+", " ", fila[0]).strip()
+        resto = fila[1:]
+        partes = [f"TRÁMITE: {tipo}"]
+        if len(resto) >= 4:
+            etiquetas = ("Asunto", "Trámite", "Documentación", "Normativa")
+            valores = resto[:3] + ["\n".join(resto[3:])]
+        elif len(resto) == 3:
+            etiquetas = ("Asunto", "Trámite", "Normativa")
+            valores = resto
+        else:
+            etiquetas = ("Detalle",) * len(resto)
+            valores = resto
+        for etiq, val in zip(etiquetas, valores):
+            partes.append(f"{etiq}: {val}")
+        salida.append("\n".join(partes))
+
+    if observaciones:
+        salida.extend(observaciones)
+    return "\n\n".join(salida).strip() or None
+
+
 def extraer_pdf(ruta: Path, nombres: dict[str, str] | None = None) -> DocumentoExtraido:
     """Extrae y limpia todas las páginas de un PDF, aplicando OCR cuando falta capa de texto."""
     ruta = Path(ruta)
@@ -191,10 +330,11 @@ def extraer_pdf(ruta: Path, nombres: dict[str, str] | None = None) -> DocumentoE
     textos_crudos: list[str] = []
     metodos: list[str] = []
     for idx, pagina in enumerate(lector.pages):
-        texto = limpiar_texto_pagina(pagina.extract_text() or "")
+        texto_tabla = _extraer_tabla_tramites_pagina(pagina)
+        texto = texto_tabla if texto_tabla else limpiar_texto_pagina(pagina.extract_text() or "")
         metodo = "pypdf"
         if _contar_alfanum(texto) < MIN_CARACTERES_ALFANUM:
-            texto_ocr = limpiar_texto_pagina(_extraer_pagina_ocr(ruta, idx))
+            texto_ocr = limpiar_texto_pagina(limpiar_texto_ocr(_extraer_pagina_ocr(ruta, idx)))
             if _contar_alfanum(texto_ocr) > _contar_alfanum(texto):
                 texto = texto_ocr
                 metodo = "ocr"

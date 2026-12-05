@@ -11,7 +11,7 @@
 
 Los estudiantes de Administración de Sistemas Informáticos (ASI) enfrentan dudas recurrentes sobre permanencia académica, requisitos de Trabajo de Grado y Práctica Profesional, fechas del calendario académico, cancelaciones, carga mínima y radicación de solicitudes ante el Comité Asesor o el Consejo de Facultad (CFA). La dificultad radica en que la normativa se encuentra dispersa en múltiples acuerdos extensos, guías administrativas y cronogramas semestrales. Al consultar modelos de lenguaje genéricos, estos tienden a inventar fechas, mezclar reglamentos o calcular erróneamente porcentajes de créditos.
 
-**Objetivo general:** Desarrollar un agente conversacional híbrido 100 % reproducible en entorno local que integre recuperación de información (RAG), un sistema experto basado en reglas `SI–ENTONCES` y un modelo de lenguaje local (Ollama) para responder dudas normativas y validar requisitos estudiantiles con respaldo documental exacto.
+**Objetivo general:** Desarrollar un agente conversacional híbrido de ejecución local —con dependencias fijadas en `requirements.txt` e índice determinista verificado mediante huellas SHA-256— que integre recuperación de información (RAG), un sistema experto basado en reglas `SI–ENTONCES` y un modelo de lenguaje local (Ollama) para responder dudas normativas y validar requisitos estudiantiles con respaldo documental exacto.
 
 **Objetivos específicos cumplidos:**
 1. Implementar un módulo RAG capaz de extraer, limpiar y segmentar los documentos oficiales respetando artículos, parágrafos y secciones, recuperando fragmentos con su cita exacta.
@@ -66,9 +66,9 @@ El agente opera bajo cuatro rutas explícitas visibles en la interfaz:
 
 ### 4.1 Pipeline RAG (`asistente/rag/`) — Juan José Arias Maestre
 El diseño completo y métricas se detallan en [docs/pipeline_rag.md](pipeline_rag.md):
-- **Extracción y limpieza (`extraccion.py`):** Normalización Unicode `NFKC`, reconstrucción de palabras divididas por guion, supresión de encabezados/pies repetidos y respaldo OCR automático por filas (`pypdfium2` + `rapidocr-onnxruntime`) para las 2 páginas escaneadas del cronograma CFA y las 2 páginas imagen del PEP.
-- **Segmentación normativa (`segmentador.py`):** Unión continua de páginas con mapa de offsets para no cortar artículos entre páginas, separación de artículos y subdivisión por `PARÁGRAFO` con contexto heredado en acuerdos; división por códigos jerárquicos en el PEP (`Secc. A`..`D`). Genera **297 fragmentos** con metadatos exactos (`documento`, `pagina`, `articulo`).
-- **Indexación y recuperación (`embeddings.py`, `vectorial.py`, `indexar.py`):** Vectores L2-normalizados con `intfloat/multilingual-e5-small` (384 dims) en `faiss.IndexFlatIP`, combinados mediante fusión híbrida (`0.78 * sim_FAISS + 0.22 * BM25_norm + bono_cita`), control fuera de dominio (`umbral_rag = 0.815`) y detección automática de cambios en PDFs por SHA-256. Índice persistido en `asistente/rag/indice/` (`0.71 MB`).
+- **Extracción y limpieza (`extraccion.py`):** Normalización Unicode `NFKC`, reconstrucción de palabras divididas por guion, supresión de encabezados/pies repetidos desde 2 páginas, extracción tabular por filas para los 27 trámites de la guía VRA (`visitor_text`) y respaldo OCR por filas (`pypdfium2` + `rapidocr-onnxruntime`) con limpieza pos-OCR (`limpiar_texto_ocr`) para las 2 páginas escaneadas del cronograma CFA y las 2 páginas imagen del PEP.
+- **Segmentación normativa (`segmentador.py`):** Unión continua de páginas con mapa de offsets para no cortar artículos entre páginas, propagación del encabezado de capítulo/subcapítulo a todos los artículos del bloque, separación de `Nota de vigencia` extensa, subdivisión por `PARÁGRAFO` con contexto heredado en acuerdos, secciones en el PEP y etiquetado `Trámite: ...` en solicitudes VRA. Genera **307 fragmentos** con metadatos exactos (`documento`, `pagina`, `articulo`).
+- **Indexación y recuperación (`embeddings.py`, `vectorial.py`, `indexar.py`, `lexico.py`):** Vectores L2-normalizados con `intfloat/multilingual-e5-small` (384 dims) en `faiss.IndexFlatIP` (con carga local prioritaria tras la primera descarga), expansión contextual de siglas (`PAPA`, `CFA`, `PAE`, etc.), fusión híbrida normalizada (`0.85 * sim_norm + 0.15 * BM25_norm + bono_cita`) con diversificación por `(documento, artículo)`, control fuera de dominio calibrado en conjunto independiente (`umbral_rag = 0.840`, sin bypass por mención de acuerdo/artículo) y detección automática de cambios en PDFs o en el código del pipeline por SHA-256. Índice persistido en `asistente/rag/indice/` (`0.73 MB`).
 
 ### 4.2 Sistema Experto, Orquestador, LLM e Interfaz (`asistente/`) — Simón Alberto Casadiego Chacón
 El diseño detallado y catálogo completo de reglas se documentan en [docs/sistema_experto_y_orquestador.md](sistema_experto_y_orquestador.md):
@@ -82,15 +82,15 @@ El diseño detallado y catálogo completo de reglas se documentan en [docs/siste
 ## 5. Resultados de pruebas y evaluación
 
 ### 5.1 Pruebas automatizadas (`pytest`)
-Las **82 pruebas automatizadas** distribuidas en `tests/` (`test_motor.py`, `test_reglas_institucionales.py`, `test_orquestador.py`, `test_ollama.py`, `test_segmentador.py`, `test_rag_vectorial.py`) pasan al 100 %, cubriendo inferencia, reglas límite, diálogo multiturno, cliente Ollama simulado, limpieza/segmentación PDF, OCR, persistencia, reindexación incremental, precisión de citas y rechazo fuera de dominio.
+Las **90 pruebas automatizadas** distribuidas en `tests/` (`test_motor.py`, `test_reglas_institucionales.py`, `test_orquestador.py`, `test_ollama.py`, `test_segmentador.py`, `test_rag_vectorial.py`, `test_degradacion_rag.py`) pasan al 100 %. El marcador `@pytest.mark.slow` separa las 6 pruebas de integración pesadas (OCR y modelo de embeddings) para ejecutar las 84 pruebas unitarias rápidas con `pytest -m "not slow"`, y `pytest.importorskip("faiss")` permite ejecutar la suite sin fallos globales cuando falta `faiss`, degradando a BM25.
 
-### 5.2 Evaluación comparativa del módulo RAG (`evaluacion/evaluar_rag.py`)
-Sobre 22 consultas (18 normativas en los 6 documentos y 4 fuera de dominio):
+### 5.2 Calibración y evaluación comparativa del módulo RAG (`evaluacion/calibrar_umbral.py`, `evaluacion/evaluar_rag.py`)
+El umbral `0.840` se calibró sobre un conjunto independiente de 60 consultas (`evaluacion/calibracion_umbral.json`: 30 del dominio y 30 ajenas; 30/30 y 30/30 en la matriz de confusión). En la evaluación comparativa sobre **28 consultas** (`evaluacion/casos_rag.json`: 18 normativas en los 6 documentos y 10 fuera de dominio):
 
-| Recuperador | Fragmentos | Hit@1 | Recall@4 | MRR | Cita exacta@4 | Rechazo fuera de dominio | Latencia media |
+| Recuperador | Fragmentos | Hit@1 | Recall@4 | MRR | Cita exacta@4 | Rechazo fuera de dominio (n=10) | Latencia media |
 |---|---|---|---|---|---|---|---|
-| BM25 léxico por página (base) | 266 | 66.7 % | 77.8 % | 0.708 | 50.0 % | 50.0 % | 0.2 ms |
-| **FAISS híbrido · `multilingual-e5-small`** | **297** | **77.8 %** | **88.9 %** | **0.819** | **81.2 %** | **100.0 %** | **13.6 ms** |
+| BM25 léxico por página (base) | 266 | 72.2 % | 77.8 % | 0.736 | 38.9 % | 2/10 (20.0 %) | 0.3 ms |
+| **FAISS híbrido · `multilingual-e5-small`** | **307** | **72.2 %** | **100.0 %** | **0.829** | **100.0 %** | **10/10 (100.0 %)** | **18.3 ms** |
 
 ### 5.3 Evaluación integral extremo a extremo con Ollama (`evaluacion/evaluar.py --llm`)
 Ejecutada con el recuperador **FAISS híbrido** y redacción mediante **Ollama local (`qwen2.5:7b`)** sobre los 22 casos representativos (incluidos 4 con aclaración multiturno):
@@ -105,4 +105,4 @@ Ejecutada con el recuperador **FAISS híbrido** y redacción mediante **Ollama l
 
 ## 6. Reproducibilidad y trabajo futuro
 
-La guía completa de instalación, indexación, pruebas y ejecución local se encuentra en [README.md](../README.md). Como líneas de mejora futura identificadas durante la validación se destacan: incorporar lematización en el componente léxico del recuperador híbrido, ampliar los casos de evaluación con redacciones recogidas directamente de estudiantes del programa y actualizar `calendario_2026_2.json` al iniciar el siguiente periodo académico.
+La guía completa de instalación (incluyendo la necesidad de internet en la primera descarga del modelo de embeddings), indexación, pruebas y ejecución local se encuentra en [README.md](../README.md), con versiones exactas fijadas en `requirements.txt`. La ejecución es determinista en recuperación y reglas (sujeta únicamente a la variabilidad numérica propia de la inferencia del LLM cuando Ollama está activo). Como líneas de mejora futura se destacan: incorporar un clasificador de dominio dedicado para consultas abiertas ambiguas, ampliar los casos de evaluación con redacciones recogidas directamente de estudiantes del programa y actualizar `calendario_2026_2.json` al iniciar el siguiente periodo académico.

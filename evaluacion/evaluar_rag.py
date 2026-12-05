@@ -110,24 +110,30 @@ def evaluar_recuperador(nombre: str, recuperador: Recuperador, casos: list[dict]
         "mrr": mrr_sum / n_dom,
         "cita_exacta": citas_ok / (citas_aplicables or 1),
         "rechazo_ood": rechazos_ok / n_ood,
+        "rechazos_ok": rechazos_ok,
+        "n_dom": len(en_dominio),
+        "n_ood": len(fuera_dominio),
         "ms_medio": sum(tiempos_ms) / (len(tiempos_ms) or 1),
         "detalles": detalles,
     }
 
 
 def generar_informe(res_bm25: dict, res_faiss: dict, k: int = 4) -> str:
+    n_dom = res_faiss["n_dom"]
+    n_ood = res_faiss["n_ood"]
+    total = n_dom + n_ood
     lineas = [
         "# Resultados de evaluación del módulo RAG",
         "",
-        "Comparativa sobre 22 consultas (18 normativas distribuidas en los 6 documentos oficiales y 4 fuera de dominio).",
+        f"Comparativa sobre {total} consultas ({n_dom} normativas distribuidas en los 6 documentos oficiales y {n_ood} fuera de dominio).",
         "",
-        "| Recuperador | Fragmentos | Hit@1 | Recall@4 | MRR | Cita exacta@4 | Rechazo fuera de dominio | Latencia media |",
+        f"| Recuperador | Fragmentos | Hit@1 | Recall@{k} | MRR | Cita exacta@{k} | Rechazo fuera de dominio (n={n_ood}) | Latencia media |",
         "|---|---|---|---|---|---|---|---|",
     ]
     for r in (res_bm25, res_faiss):
         lineas.append(
             f"| {r['nombre']} | {r['fragmentos']} | {r['hit1']:.1%} | {r['recall_k']:.1%} | "
-            f"{r['mrr']:.3f} | {r['cita_exacta']:.1%} | {r['rechazo_ood']:.1%} | {r['ms_medio']:.1f} ms |"
+            f"{r['mrr']:.3f} | {r['cita_exacta']:.1%} | {r['rechazos_ok']}/{r['n_ood']} ({r['rechazo_ood']:.1%}) | {r['ms_medio']:.1f} ms |"
         )
 
     lineas += [

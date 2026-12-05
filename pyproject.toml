@@ -1,0 +1,4 @@
+[tool.pytest.ini_options]
+markers = [
+    "slow: pruebas lentas que ejecutan OCR o cargan/descargan el modelo de embeddings",
+]

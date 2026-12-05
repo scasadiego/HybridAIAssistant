@@ -1,8 +1,9 @@
 {
-  "version": 1,
+  "version": 2,
   "modelo": "intfloat/multilingual-e5-small",
   "dimension": 384,
-  "num_fragmentos": 297,
+  "num_fragmentos": 307,
+  "hash_codigo": "ca31557500387eba431be1a64a50b505a05323338e22629474487d6de68bb84a",
   "archivos": {
     "calendario.pdf": "7b65b99575ddfe1d048fa01766b27fc5f4ba72fd70f5621c0f25d72b49195524",
     "mz.fad.1.004-269cronogramasesionescfa2026-2.pdf": "98f6bee3ea79b911f5172b48774ae95c0cda18833de499ef2556f1a15ec422cd",
@@ -10,5 +11,49 @@
     "Reglamento.pdf": "c2808583787b2514a1d15f871da9923fae393a68d1e37ceb27c3a3ab366b5104",
     "Trabajo de grado.pdf": "f180c1663305f22edf04260c92bfbca677c307dbb33cad3bb553766143902fef",
     "tramitespregrado_24mar26.pdf": "39d43a927b50261ae1852d7a45b1e9ec536cc7624a968ca3c1106e0145ede264"
-  }
+  },
+  "resumen_documentos": [
+    {
+      "archivo": "calendario.pdf",
+      "documento": "Acuerdo 004 de 2026 (Consejo de Sede Manizales) – Calendario 2026",
+      "paginas": 6,
+      "pypdf": 6,
+      "ocr": 0
+    },
+    {
+      "archivo": "mz.fad.1.004-269cronogramasesionescfa2026-2.pdf",
+      "documento": "Cronograma de sesiones del CFA 2026-2",
+      "paginas": 2,
+      "pypdf": 0,
+      "ocr": 2
+    },
+    {
+      "archivo": "pep_administracionsistemasinformaticos.pdf",
+      "documento": "PEP – Administración de Sistemas Informáticos",
+      "paginas": 51,
+      "pypdf": 49,
+      "ocr": 2
+    },
+    {
+      "archivo": "Reglamento.pdf",
+      "documento": "Acuerdo 008 de 2008 (CSU) – Estatuto Estudiantil",
+      "paginas": 15,
+      "pypdf": 15,
+      "ocr": 0
+    },
+    {
+      "archivo": "Trabajo de grado.pdf",
+      "documento": "Acuerdo 026 de 2012 (CA) – Trabajo de Grado",
+      "paginas": 4,
+      "pypdf": 4,
+      "ocr": 0
+    },
+    {
+      "archivo": "tramitespregrado_24mar26.pdf",
+      "documento": "Solicitudes estudiantiles de pregrado (VRA, 24/03/2026)",
+      "paginas": 4,
+      "pypdf": 4,
+      "ocr": 0
+    }
+  ]
 }
