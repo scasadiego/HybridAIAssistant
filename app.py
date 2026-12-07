@@ -29,9 +29,12 @@ EJEMPLOS = [
 ]
 
 
-@st.cache_resource(show_spinner="Cargando base de conocimiento, reglas e índice documental…")
+@st.cache_resource(show_spinner="Cargando base de conocimiento, reglas, índice documental y modelo de lenguaje…")
 def obtener_sistema():
-    return crear_sistema()
+    sistema = crear_sistema()
+    if sistema.config.usar_llm:
+        sistema.agente.llm.precalentar()  # la primera pregunta no espera la carga del modelo
+    return sistema
 
 
 def estado() -> EstadoConversacion:
