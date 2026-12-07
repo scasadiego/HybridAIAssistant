@@ -42,5 +42,11 @@
   {"id": "C21", "mensajes": ["¿Qué PAPA mínimo exige el estatuto para no perder la calidad de estudiante?"], "fecha": "2026-12-02",
    "temas": ["permanencia"], "modo": "rag", "reglas": []},
   {"id": "C22", "mensajes": ["¿Qué plazos están abiertos?"], "fecha": "2026-12-02",
-   "temas": ["calendario"], "modo": "rag", "reglas": []}
+   "temas": ["calendario"], "modo": "rag", "reglas": []},
+  {"id": "C23", "mensajes": ["¿Qué materias tengo que pasar para poder ver Formulación y Evaluación de Proyectos?"], "fecha": "2026-12-02",
+   "temas": ["malla"], "modo": "rag", "reglas": [], "evidencia": ["Administración Financiera", "Contabilidad y Costos"]},
+  {"id": "C24", "mensajes": ["¿A qué porcentaje puedo ver Teoría de la Decisión y Aprendizaje?"], "fecha": "2026-12-02",
+   "temas": ["malla"], "modo": "rag", "reglas": [], "evidencia": ["20 %", "17 de 82"]},
+  {"id": "C25", "mensajes": ["Quiero inscribir menos de 10 créditos", "¿Qué prerrequisitos tiene Estadística 1?"], "fecha": "2026-12-02",
+   "temas": ["malla"], "modo": "rag", "reglas": [], "evidencia": ["Estadística I", "no exige un porcentaje mínimo"]}
 ]
