@@ -18,8 +18,9 @@ flowchart TD
     O --> C[Clasificador de temas<br/>patrones + LLM de respaldo]
     O -->|faltan datos| Q[Pregunta de aclaración]
     O -->|hechos| SE[Sistema experto<br/>motor forward chaining]
-    BC[(Base de conocimiento<br/>calendario, sesiones CFA,<br/>parámetros normativos)] --> SE
-    O -->|consulta| RAG[Módulo RAG<br/>interfaz Recuperador]
+    BC[(Base de conocimiento<br/>calendario, sesiones CFA,<br/>parámetros normativos,<br/>malla curricular)] --> SE
+    BC -->|prerrequisitos de asignaturas| R
+    O -->|consulta| RAG[Módulo RAG<br/>FAISS híbrido · interfaz Recuperador]
     SE -->|conclusiones + traza| R[Redactor]
     RAG -->|fragmentos citados| R
     R -->|prompt restringido| LLM[LLM local - Ollama]
@@ -32,8 +33,9 @@ Flujo de una consulta:
 1. **Extracción**: se leen del mensaje los datos del estudiante (PAPA, créditos inscritos, créditos del
    componente profesional, reingresos, reservas, aval, fecha de referencia) y se acumulan en su perfil.
 2. **Clasificación**: se detectan los temas (permanencia, reingreso, trabajo de grado, práctica, cancelación,
-   carga mínima, homologación, reserva de cupo, Consejo de Facultad, calendario). Si ningún patrón coincide y
-   el LLM está disponible, se le pide una clasificación en JSON.
+   cancelación del periodo, carga mínima, homologación, reserva de cupo, Consejo de Facultad, calendario y
+   malla curricular). Si ningún patrón coincide pero el mensaje nombra una asignatura del plan de estudios, se
+   enruta al tema `malla`; si tampoco, y el LLM está disponible, se le pide una clasificación en JSON.
 3. **Datos faltantes**: si la consulta es sobre el caso del estudiante y falta un dato requerido, el agente lo
    pide antes de responder (máximo dos rondas) y retoma la pregunta original cuando llega la respuesta.
 4. **Inferencia**: el motor de reglas evalúa solo las reglas de los temas detectados con los hechos del
@@ -51,20 +53,43 @@ Rutas posibles, que se muestran en la interfaz:
 |---|---|---|
 | `hibrido` | El motor emitió conclusiones y hay fragmentos recuperados | "Tengo 8 créditos inscritos y no tengo aval…" |
 | `reglas` | El motor emitió conclusiones y no hay recuperador | Ejecución sin documentos |
-| `rag` | Pregunta normativa general, sin reglas aplicables | "¿Qué dice el estatuto sobre las supletorias?" |
+| `rag` | Pregunta normativa general o de malla curricular, sin reglas aplicables | "¿Qué dice el estatuto sobre las supletorias?", "¿Qué prerrequisitos tiene Estadística I?" |
 | `aclaracion` | Faltan datos del estudiante para evaluar las reglas | "¿Puedo inscribir trabajo de grado?" |
 
 ---
 
 ## 2. Base de conocimiento estructurada
 
-Los datos que las reglas necesitan con exactitud no se dejan al RAG: se cargan desde dos archivos JSON
-(`asistente/conocimiento/`) y se proyectan como hechos iniciales de la memoria de trabajo.
+Los datos que las reglas y las respuestas necesitan con exactitud no se dejan al RAG: se cargan desde tres
+archivos JSON (`asistente/conocimiento/`). Los dos primeros se proyectan como hechos iniciales de la memoria de
+trabajo; la malla curricular la consulta directamente el orquestador.
 
 | Archivo | Contenido | Prefijo de hecho |
 |---|---|---|
 | `calendario_2026_2.json` | 32 fechas del periodo 2026-2 (Acuerdo 004 de 2026, Art. 1 y 3) y las 24 sesiones del Consejo de Facultad con su fecha límite de documentos | `cal_*`, `cfa_ultimo_limite` |
 | `normativa.json` | Créditos del plan ASI (PEP), umbrales del Estatuto (PAPA 3.0 y 2.7, carga mínima 10 y 9, tope 50 %, 2 reservas) y notas de vigencia de 2026-2 | `plan_*`, `est_*`, `vig_*` |
+| `malla_asi.json` | Las 36 asignaturas de la malla curricular ASI (PEP, sección C.2.6, págs. 21-22): código, semestre, créditos, componente, agrupación, prerrequisitos, porcentaje del componente profesional exigido y alias de búsqueda | — (objetos `Asignatura`) |
+
+La malla se carga de forma opcional (si el archivo no existe, el sistema funciona igual sin el tema `malla`).
+`BaseConocimiento` ofrece tres operaciones sobre ella:
+
+- `buscar_asignaturas(texto)`: encuentra las asignaturas mencionadas por nombre, alias o código, sin tildes ni
+  mayúsculas, priorizando la coincidencia más larga para no confundir, por ejemplo, "Ingeniería de Software I"
+  con "Ingeniería de Software II".
+- `cadena_prerrequisitos(codigo)`: recorre recursivamente los prerrequisitos directos e indirectos y los ordena
+  del más temprano al más directo.
+- `resumen_prerrequisitos(asignatura)`: genera los datos citables (semestre, créditos, prerrequisitos directos,
+  cadena completa y porcentaje mínimo del componente profesional, si aplica). En la malla solo Teoría de la
+  Decisión y Aprendizaje (20 %, 17 créditos), Práctica Profesional (80 %, 66) y Trabajo de Grado (80 %, 66)
+  exigen porcentaje.
+- `requisitos_porcentaje()`: arma, a partir de `malla_asi.json`, la lista de asignaturas que exigen porcentaje.
+  La usan tanto `resumen_prerrequisitos()` como el texto de referencia del tema `malla` en `temas.py`, así que
+  ese dato ya no está escrito a mano en el código.
+
+Cada dato tiene una sola fuente: los créditos del plan (incluidos los 82 del componente profesional) solo están
+en `normativa.json`, y `malla_asi.json` solo describe asignaturas. Una prueba
+(`test_malla_consistente_con_normativa`) verifica que el porcentaje de Trabajo de Grado y Práctica en la malla
+coincida con el de `normativa.json`, que usan las reglas TG y PRA.
 
 Decisiones tomadas al leer los documentos:
 
@@ -230,7 +255,7 @@ Sede; Ac. 026/2012 = Trabajo de Grado; Trámites VRA = guía de solicitudes estu
 
 | Archivo | Responsabilidad |
 |---|---|
-| `temas.py` | Catálogo de temas (patrones, reglas que activa, datos requeridos, fechas del calendario asociadas, términos para el RAG) y de datos del estudiante con su pregunta. |
+| `temas.py` | Catálogo de 12 temas (patrones, reglas que activa, datos requeridos, fechas del calendario asociadas, términos para el RAG) y de datos del estudiante con su pregunta. Los temas `calendario` y `malla` no activan reglas: responden con datos de la base de conocimiento y fragmentos del RAG. |
 | `extractor.py` | Expresiones regulares sobre texto normalizado (minúsculas, sin tildes) para PAPA, créditos, booleanos (Metodología aprobada, aval, reingresos) y fecha de referencia ("si hoy es 10 de octubre…"). Las negaciones tienen prioridad, se ignoran cifras normativas ("PAPA mínimo de 3.0") y se aceptan respuestas cortas ("sí", "2.9") cuando el agente está esperando un dato. |
 | `agente.py` | Enrutamiento, gestión del diálogo (aclaraciones, seguimiento, cambio de tema), invocación del motor y del RAG, armado de la respuesta. |
 | `redactor.py` | Redacción con el LLM o con plantilla y control de fechas. |
@@ -239,14 +264,20 @@ Criterios de enrutamiento:
 
 - **Caso personal vs. pregunta general.** Una consulta se trata como caso personal si trae datos del
   estudiante o usa primera persona ("tengo", "mi", "puedo"…) y no es una pregunta general del tipo "¿cuál es
-  el mínimo que exige…?". Solo en los casos personales se piden datos y se usan los del perfil.
+  el mínimo que exige…?", "¿qué materias / prerrequisitos…?" o "¿a qué porcentaje…?". Solo en los casos
+  personales se piden datos y se usan los del perfil.
 - **Conflictos entre temas.** "Cancelar el semestre" prevalece sobre "cancelar"; "reingreso" sobre
-  "permanencia"; "calendario" solo se usa si no hay un tema más específico.
-- **Diálogo.** Si el agente espera un dato y llega un mensaje con datos o sin tema propio, se interpreta como
-  respuesta y se retoma la pregunta original; si llega una pregunta de otro tema, se abandona la aclaración.
-  El perfil persiste en la conversación, así que no se piden dos veces los mismos datos.
+  "permanencia"; "calendario" solo se usa si no hay un tema más específico; y "malla" cede ante Trabajo de Grado
+  o Práctica, que sí tienen reglas para evaluar el caso.
+- **Diálogo.** Si el agente espera un dato y llega un mensaje con datos, del mismo tema o una respuesta corta
+  ("sí", "2.9"), se interpreta como respuesta y se retoma la pregunta original. Si el mensaje es una pregunta
+  nueva (contiene "?" o "¿", o empieza por "qué", "cuál", "cuándo", "cómo", "puedo"…), la aclaración se
+  abandona **sin extraer los datos esperados**, de modo que un número o un "no" dentro de la nueva pregunta no
+  contamina el perfil. El perfil persiste en la conversación, así que no se piden dos veces los mismos datos.
 - **Datos de referencia.** Para cada tema se adjuntan las fechas pertinentes del calendario y, cuando el
-  motor no emitió conclusiones, los parámetros normativos de la base de conocimiento.
+  motor no emitió conclusiones, los parámetros normativos de la base de conocimiento. Para `malla` se adjunta el
+  resumen de prerrequisitos de cada asignatura mencionada o, si no se nombró ninguna, la estructura de créditos
+  del plan y las asignaturas con requisito de porcentaje.
 
 ---
 
@@ -255,17 +286,24 @@ Criterios de enrutamiento:
 - `ClienteOllama` usa la API HTTP de Ollama (`/api/tags` para verificar que el modelo esté descargado y
   `/api/chat` sin streaming). El estado se guarda en caché 30 segundos para no consultar el servidor en cada
   mensaje. Modelo por defecto: `qwen2.5:7b`, temperatura 0.1.
+- **Latencia**: cada llamada pide a Ollama mantener el modelo en memoria (`keep_alive`, 30 min por defecto) y
+  limita la generación a 450 tokens (`num_predict`; el prompt ya pide máximo 200 palabras). Al iniciar,
+  `app.py` llama a `precalentar()`, que carga el modelo sin generar texto, para que la primera pregunta no
+  pague la carga. `evaluar.py --llm` también precalienta antes de medir.
 - **Prompt restringido** (`prompts.py`): el LLM recibe la sección EVIDENCIA con las conclusiones del sistema
   experto (marcadas como verificaciones que no puede contradecir), los datos del calendario y los fragmentos
   numerados. Debe citar `[n]` o `[R:ID]`, no usar conocimiento externo, no inventar fechas ni cifras y decir
-  cuando la evidencia no alcanza.
+  cuando la evidencia no alcanza. Los datos del calendario y de la malla llegan en la sección "DATOS DE
+  REFERENCIA VERIFICADOS (BASE DE CONOCIMIENTO)".
 - **Control de fechas**: después de generar, se extraen las fechas del texto del LLM; si alguna no aparece
   en la evidencia ni en la pregunta, se descarta la redacción y se muestra la plantilla verificada con una
   advertencia.
 - **Degradación elegante**: si Ollama no responde o falta el modelo, la interfaz lo indica y las respuestas se
   generan con plantillas a partir de las mismas conclusiones y fuentes. El sistema nunca queda inutilizable.
-- **Clasificación de respaldo**: cuando ninguna expresión regular reconoce el tema, se pide al LLM una
-  clasificación en JSON (`format: json`) restringida a los temas válidos.
+- **Clasificación de respaldo**: cuando ninguna expresión regular reconoce el tema ni se nombra una
+  asignatura, se pide al LLM una clasificación en JSON (`format: json`). El prompt describe cada uno de los
+  12 temas y le indica devolver `"temas": []` si la consulta no corresponde claramente a ninguno (por ejemplo,
+  evaluaciones supletorias), para no forzar temas ni activar reglas ajenas a la pregunta.
 
 ---
 
@@ -300,15 +338,17 @@ class Recuperador(Protocol):
     def buscar(self, consulta: str, k: int = 4) -> list[Fragmento]: ...
 ```
 
-Para conectar el pipeline vectorial basta crear `asistente/rag/vectorial.py` con una función
-`crear_recuperador()` que devuelva un objeto con el método `buscar` (o apuntar `ASISTENTE_RAG` a otro módulo).
-`crear_sistema()` la detecta automáticamente; si no existe o falla, se usa el recuperador léxico BM25 de
-respaldo (`rag/lexico.py`), pensado solo para desarrollar y probar el orquestador de extremo a extremo.
+El pipeline vectorial (`asistente/rag/vectorial.py`, desarrollado por Juan José Arias) implementa este
+contrato con `crear_recuperador(config)`: `crear_sistema()` lo detecta automáticamente, le pasa la
+configuración si la fábrica la acepta y muestra en la interfaz la descripción del recuperador ("FAISS híbrido ·
+multilingual-e5-small"). Se puede apuntar `ASISTENTE_RAG` a otro módulo; si no existe o falla, se usa el
+recuperador léxico BM25 de respaldo (`rag/lexico.py`). El orquestador no tuvo que modificarse para la
+integración.
 
 Notas para el pipeline RAG:
 
-- El cronograma de sesiones del CFA es un PDF escaneado: requiere OCR para indexarse. Sus fechas ya están
-  en la base de conocimiento estructurada.
+- El cronograma de sesiones del CFA es un PDF escaneado: el pipeline lo indexa con OCR, y sus fechas además
+  están en la base de conocimiento estructurada.
 - `config.NOMBRES_DOCUMENTOS` contiene el nombre oficial de cada PDF para que las citas coincidan con las
   fuentes de las reglas.
 
@@ -316,25 +356,33 @@ Notas para el pipeline RAG:
 
 ## 9. Pruebas y evaluación
 
-**Pruebas automatizadas** (`python -m pytest`): 71 pruebas que pasan.
+**Pruebas automatizadas** (`python -m pytest`): 78 pruebas de estos módulos que pasan (8 del motor, 23 de
+reglas institucionales, 42 del orquestador y 5 del cliente de Ollama), dentro de las 97 del repositorio.
 
 | Archivo | Qué verifica |
 |---|---|
 | `test_motor.py` | Encadenamiento, refracción, prioridad, mundo abierto, reglas pendientes, referencias entre hechos, validaciones |
 | `test_reglas_institucionales.py` | Los cuatro ejemplos de la propuesta, umbrales límite (PAPA 2.7/2.69, 66 créditos), todas las ventanas de cancelación, sesiones del CFA y ausencia de marcadores sin resolver en todas las conclusiones |
-| `test_orquestador.py` | Extracción de datos, enrutamiento, aclaración de varios turnos, seguimiento, cambio de tema, límite de aclaraciones, LLM simulado con control de fechas, degradación sin LLM |
-| `test_ollama.py` | Cliente HTTP contra un servidor que imita la API de Ollama (modelo encontrado/faltante, chat, JSON, servidor caído) |
+| `test_orquestador.py` | Extracción de datos, enrutamiento, aclaración de varios turnos, seguimiento, cambio de tema, límite de aclaraciones, LLM simulado con control de fechas, degradación sin LLM, prerrequisitos y porcentajes de la malla, consistencia malla–normativa y abandono de aclaraciones sin contaminar el perfil |
+| `test_ollama.py` | Cliente HTTP contra un servidor que imita la API de Ollama (modelo encontrado/faltante, chat con `keep_alive` y `num_predict`, JSON, precalentamiento, servidor caído) |
 
-**Evaluación de casos** (`python -m evaluacion.evaluar`): 22 consultas representativas (4 con diálogo de
+**Evaluación de casos** (`python -m evaluacion.evaluar`): 25 consultas representativas (5 con diálogo de
 varios turnos) sobre permanencia, reingreso, trabajo de grado, práctica, cancelaciones, carga mínima,
-homologación, reservas, sesiones del CFA y preguntas normativas generales.
+homologación, reservas, sesiones del CFA, malla curricular y preguntas normativas generales. Los casos de malla
+(C23–C25) indican además en `"evidencia"` qué textos deben aparecer en los datos de referencia (por ejemplo,
+los prerrequisitos de Formulación y Evaluación de Proyectos o "17 de 82" para Teoría de la Decisión).
 
-| Métrica | Resultado |
-|---|---|
-| Tema detectado correctamente | 100 % |
-| Ruta correcta (RAG / reglas / híbrida) | 100 % |
-| Reglas esperadas activadas | 100 % |
-| Tiempo medio por caso (sin LLM) | ≈ 1 ms |
+| Métrica | Plantillas + FAISS híbrido (25 casos) | Ollama `qwen2.5:7b` + FAISS híbrido (22 casos) |
+|---|---|---|
+| Tema detectado correctamente | 100 % | 100 % |
+| Ruta correcta (RAG / reglas / híbrida) | 100 % | 100 % |
+| Reglas esperadas activadas | 100 % | 100 % |
+| Datos de referencia esperados | 100 % | — |
+| Casos completamente correctos | 25/25 | 22/22 |
+| Tiempo medio por caso | ≈ 15 ms | ≈ 17,8 s |
+
+La corrida con Ollama es la que registró Juan José antes de añadir los casos de malla y las optimizaciones de
+latencia; falta repetirla con los 25 casos (`python -m evaluacion.evaluar --llm`).
 
 La tabla completa está en `evaluacion/resultados.md`. Los casos los redactamos nosotros a partir de la
 normativa, por lo que miden que el sistema implementa lo diseñado, no su desempeño ante redacciones reales de
@@ -344,10 +392,15 @@ estudiantes; conviene ampliarlos con preguntas reales antes de la sustentación.
 
 ## 10. Limitaciones y trabajo futuro
 
-- La redacción con Ollama se probó con un servidor simulado; falta medir calidad y tiempos con el modelo real
-  (`python -m evaluacion.evaluar --llm`).
+- Con `qwen2.5:7b` cada respuesta tardaba en promedio 17,8 s. El precalentamiento, `keep_alive` y el tope de
+  tokens reducen la espera, pero no se ha vuelto a medir. Si sigue siendo lenta en el equipo de la
+  demostración, se puede usar `qwen2.5:3b` o la redacción por plantillas (`ASISTENTE_USAR_LLM=0`).
+- El tema `malla` se responde con datos de la base de conocimiento y no con reglas `SI–ENTONCES`, por lo que no
+  produce traza de inferencia. Una extensión natural son reglas del tipo "SI no aprobó el prerrequisito
+  ENTONCES no puede inscribir la asignatura" usando las asignaturas aprobadas del perfil.
 - El extractor de datos usa expresiones regulares: cubre las formulaciones habituales, pero frases muy
   distintas pueden no reconocerse. En ese caso el agente pregunta el dato o se puede ingresar en el perfil.
-- La base de conocimiento cubre 2026-2; para otro periodo hay que actualizar `calendario_2026_2.json`.
+- La base de conocimiento cubre 2026-2; para otro periodo hay que actualizar `calendario_2026_2.json` (y
+  `malla_asi.json` si cambia el plan de estudios).
 - Las excepciones de 2026-2 (Res. 30 y 102 de 2026) se informan como notas porque su texto no está en el
   repositorio de documentos.

@@ -82,7 +82,7 @@ El diseño detallado y catálogo completo de reglas se documentan en [docs/siste
 ## 5. Resultados de pruebas y evaluación
 
 ### 5.1 Pruebas automatizadas (`pytest`)
-Las **90 pruebas automatizadas** distribuidas en `tests/` (`test_motor.py`, `test_reglas_institucionales.py`, `test_orquestador.py`, `test_ollama.py`, `test_segmentador.py`, `test_rag_vectorial.py`, `test_degradacion_rag.py`) pasan al 100 %. El marcador `@pytest.mark.slow` separa las 6 pruebas de integración pesadas (OCR y modelo de embeddings) para ejecutar las 84 pruebas unitarias rápidas con `pytest -m "not slow"`, y `pytest.importorskip("faiss")` permite ejecutar la suite sin fallos globales cuando falta `faiss`, degradando a BM25.
+Las **97 pruebas automatizadas** distribuidas en `tests/` (`test_motor.py`, `test_reglas_institucionales.py`, `test_orquestador.py`, `test_ollama.py`, `test_segmentador.py`, `test_rag_vectorial.py`, `test_degradacion_rag.py`) pasan al 100 %. El marcador `@pytest.mark.slow` separa las 6 pruebas de integración pesadas (OCR y modelo de embeddings) para ejecutar las 91 pruebas unitarias rápidas con `pytest -m "not slow"`, y `pytest.importorskip("faiss")` permite ejecutar la suite sin fallos globales cuando falta `faiss`, degradando a BM25.
 
 ### 5.2 Calibración y evaluación comparativa del módulo RAG (`evaluacion/calibrar_umbral.py`, `evaluacion/evaluar_rag.py`)
 El umbral `0.840` se calibró sobre un conjunto independiente de 60 consultas (`evaluacion/calibracion_umbral.json`: 30 del dominio y 30 ajenas; 30/30 y 30/30 en la matriz de confusión). En la evaluación comparativa sobre **28 consultas** (`evaluacion/casos_rag.json`: 18 normativas en los 6 documentos y 10 fuera de dominio):
@@ -100,6 +100,8 @@ Ejecutada con el recuperador **FAISS híbrido** y redacción mediante **Ollama l
 - **Reglas esperadas activadas:** `100 %`
 - **Casos completamente correctos:** `22/22`
 - **Tiempo medio por caso:** `17763 ms`
+
+Posteriormente se añadieron 3 casos de malla curricular (C23–C25, uno de ellos con una aclaración abandonada) que además verifican que los datos de referencia contengan los prerrequisitos y porcentajes esperados. Con FAISS híbrido y redacción por plantillas los 25 casos son correctos (25/25); la corrida con Ollama sobre los 25 casos está pendiente.
 
 ---
 

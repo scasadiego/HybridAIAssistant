@@ -168,8 +168,7 @@ def referencias(tema: str, base: BaseConocimiento) -> list[str]:
             f"({p['creditos_fundamentacion']} de fundamentación, {p['creditos_profesional']} del componente "
             f"disciplinar o profesional y {p['creditos_libre_eleccion']} de libre elección) ({base.fuente_malla or base.fuente_plan}).",
             f"Asignaturas con requisito de porcentaje del componente profesional en la malla ASI: "
-            f"Teoría de la Decisión y Aprendizaje (20 %, {math.ceil(0.2 * p['creditos_profesional'])} créditos), "
-            f"Práctica Profesional (80 %, {min_prof} créditos) y Trabajo de Grado (80 %, {min_prof} créditos, más Metodología de la Investigación).",
+            f"{base.requisitos_porcentaje()}.",
         ],
     }
     return datos.get(tema, [])

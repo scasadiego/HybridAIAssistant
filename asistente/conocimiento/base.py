@@ -133,11 +133,25 @@ class BaseConocimiento:
             )
         else:
             lineas.append(
-                f"{asig.nombre} no exige un porcentaje mínimo de créditos aprobados en la malla curricular "
-                f"(las únicas asignaturas con requisito de porcentaje del componente profesional son Teoría de la "
-                f"Decisión y Aprendizaje con 20 %, y Práctica Profesional y Trabajo de Grado con 80 %) ({fuente})."
+                f"{asig.nombre} no exige un porcentaje mínimo de créditos aprobados en la malla curricular; "
+                f"las únicas asignaturas con requisito de porcentaje del componente profesional son "
+                f"{self.requisitos_porcentaje()} ({fuente})."
             )
         return lineas
+
+    def requisitos_porcentaje(self) -> str:
+        """Describe, a partir de malla_asi.json, las asignaturas que exigen un % del componente profesional."""
+        cred_prof = self.plan["creditos_profesional"]
+        partes = []
+        for a in self.asignaturas:
+            if a.porcentaje_profesional is None:
+                continue
+            pct = int(round(a.porcentaje_profesional * 100))
+            min_cred = math.ceil(a.porcentaje_profesional * cred_prof)
+            otros = [p.nombre for c in a.prerrequisitos if (p := self.asignatura_por_codigo(c))]
+            extra = f", más {_enumerar(otros)}" if otros else ""
+            partes.append(f"{a.nombre} ({pct} %, {min_cred} créditos{extra})")
+        return _enumerar(partes)
 
     def plazos_abiertos(self, fecha: date) -> list[tuple[str, date, date]]:
         """Ventanas (descripción, inicio, fin) vigentes en la fecha dada."""
@@ -160,6 +174,12 @@ class BaseConocimiento:
         h.update({f"vig_{k}": v for k, v in self.notas_vigencia.items()})
         h["cfa_ultimo_limite"] = self.sesiones_cfa[-1].limite_documentos
         return h
+
+
+def _enumerar(elementos: list[str]) -> str:
+    if len(elementos) <= 1:
+        return "".join(elementos)
+    return ", ".join(elementos[:-1]) + " y " + elementos[-1]
 
 
 def _fecha(texto: str) -> date:

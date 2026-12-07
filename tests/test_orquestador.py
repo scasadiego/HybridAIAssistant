@@ -216,3 +216,20 @@ def test_nueva_pregunta_general_abandona_aclaracion_sin_contaminar_perfil(agente
     assert r4.temas == ["malla"] and r4.modo == "rag"
     assert estado.pendiente is None
     assert "creditos_inscritos" not in estado.perfil
+
+
+def test_malla_consistente_con_normativa():
+    """La malla no repite parámetros del plan: los porcentajes de TG y Práctica deben coincidir con normativa.json."""
+    import json
+    from asistente.conocimiento import cargar_base
+    from asistente.conocimiento.base import DIRECTORIO
+
+    base = cargar_base()
+    malla = json.loads((DIRECTORIO / "malla_asi.json").read_text(encoding="utf-8"))
+    assert "creditos_profesional" not in malla  # fuente única: normativa.json
+    por_nombre = {a.nombre: a for a in base.asignaturas}
+    assert por_nombre["Trabajo de Grado"].porcentaje_profesional == base.plan["porcentaje_profesional_tg"]
+    assert por_nombre["Práctica Profesional"].porcentaje_profesional == base.plan["porcentaje_profesional_practica"]
+    texto = base.requisitos_porcentaje()
+    for asig in base.asignaturas:
+        assert (f"{asig.nombre} (" in texto) == (asig.porcentaje_profesional is not None)

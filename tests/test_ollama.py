@@ -49,6 +49,14 @@ def test_estado_y_chat(servidor):
     enviado = _Ollama.recibido[-1]
     assert enviado["model"] == "qwen2.5:7b" and enviado["stream"] is False
     assert enviado["options"]["temperature"] == 0.1
+    assert enviado["options"]["num_predict"] == 450 and enviado["keep_alive"] == "30m"
+
+
+def test_precalentar_carga_el_modelo_sin_generar(servidor):
+    cliente = ClienteOllama(servidor, "qwen2.5:7b", keep_alive="1h")
+    assert cliente.precalentar() is True
+    enviado = _Ollama.recibido[-1]
+    assert enviado["messages"] == [] and enviado["keep_alive"] == "1h"
 
 
 def test_chat_json(servidor):
@@ -66,3 +74,4 @@ def test_servidor_caido():
     assert not cliente.disponible()
     with pytest.raises(ErrorLLM):
         cliente.chat([{"role": "user", "content": "hola"}])
+    assert cliente.precalentar() is False

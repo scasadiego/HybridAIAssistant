@@ -22,11 +22,15 @@ class EstadoLLM:
 
 class ClienteOllama:
     def __init__(self, url: str, modelo: str, temperatura: float = 0.1, timeout: float = 120,
-                 cache_segundos: float = 30):
+                 cache_segundos: float = 30, keep_alive: str = "30m", max_tokens: int = 450):
         self.url = url.rstrip("/")
         self.modelo = modelo
         self.temperatura = temperatura
         self.timeout = timeout
+        # Mantener el modelo en memoria evita recargarlo (varios segundos) entre preguntas de una demostración.
+        self.keep_alive = keep_alive
+        # Tope de tokens generados: el prompt pide máximo 200 palabras (≈ 300 tokens); el margen evita cortes.
+        self.max_tokens = max_tokens
         self._cache_segundos = cache_segundos
         self._estado: EstadoLLM | None = None
         self._estado_en = 0.0
@@ -59,7 +63,11 @@ class ClienteOllama:
             "model": self.estado().modelo,
             "messages": mensajes,
             "stream": False,
-            "options": {"temperature": self.temperatura if temperatura is None else temperatura},
+            "keep_alive": self.keep_alive,
+            "options": {
+                "temperature": self.temperatura if temperatura is None else temperatura,
+                "num_predict": self.max_tokens,
+            },
         }
         if formato_json:
             cuerpo["format"] = "json"
@@ -70,6 +78,17 @@ class ClienteOllama:
         except (requests.RequestException, KeyError, ValueError) as e:
             self._estado = None
             raise ErrorLLM(f"Fallo al invocar Ollama: {e}") from e
+
+    def precalentar(self) -> bool:
+        """Carga el modelo en memoria sin generar texto, para que la primera pregunta no pague la carga."""
+        if not self.disponible():
+            return False
+        cuerpo = {"model": self.estado().modelo, "messages": [], "keep_alive": self.keep_alive}
+        try:
+            requests.post(f"{self.url}/api/chat", json=cuerpo, timeout=self.timeout).raise_for_status()
+            return True
+        except requests.RequestException:
+            return False
 
     def chat_json(self, mensajes: list[dict]) -> dict:
         texto = self.chat(mensajes, formato_json=True, temperatura=0)

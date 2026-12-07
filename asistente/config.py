@@ -31,6 +31,8 @@ class Configuracion:
     temperatura: float = field(default_factory=lambda: float(os.getenv("ASISTENTE_TEMPERATURA", "0.1")))
     timeout_llm: float = field(default_factory=lambda: float(os.getenv("ASISTENTE_TIMEOUT", "120")))
     usar_llm: bool = field(default_factory=lambda: os.getenv("ASISTENTE_USAR_LLM", "1") != "0")
+    keep_alive: str = field(default_factory=lambda: os.getenv("ASISTENTE_KEEP_ALIVE", "30m"))
+    max_tokens: int = field(default_factory=lambda: int(os.getenv("ASISTENTE_MAX_TOKENS", "450")))
     directorio_documentos: Path = field(
         default_factory=lambda: Path(os.getenv("ASISTENTE_DOCUMENTOS", RAIZ / "Documentos RAG"))
     )
