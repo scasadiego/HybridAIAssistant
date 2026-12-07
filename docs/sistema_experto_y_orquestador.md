@@ -82,6 +82,14 @@ La malla se carga de forma opcional (si el archivo no existe, el sistema funcion
   cadena completa y porcentaje mínimo del componente profesional, si aplica). En la malla solo Teoría de la
   Decisión y Aprendizaje (20 %, 17 créditos), Práctica Profesional (80 %, 66) y Trabajo de Grado (80 %, 66)
   exigen porcentaje.
+- `requisitos_porcentaje()`: arma, a partir de `malla_asi.json`, la lista de asignaturas que exigen porcentaje.
+  La usan tanto `resumen_prerrequisitos()` como el texto de referencia del tema `malla` en `temas.py`, así que
+  ese dato ya no está escrito a mano en el código.
+
+Cada dato tiene una sola fuente: los créditos del plan (incluidos los 82 del componente profesional) solo están
+en `normativa.json`, y `malla_asi.json` solo describe asignaturas. Una prueba
+(`test_malla_consistente_con_normativa`) verifica que el porcentaje de Trabajo de Grado y Práctica en la malla
+coincida con el de `normativa.json`, que usan las reglas TG y PRA.
 
 Decisiones tomadas al leer los documentos:
 
@@ -278,6 +286,10 @@ Criterios de enrutamiento:
 - `ClienteOllama` usa la API HTTP de Ollama (`/api/tags` para verificar que el modelo esté descargado y
   `/api/chat` sin streaming). El estado se guarda en caché 30 segundos para no consultar el servidor en cada
   mensaje. Modelo por defecto: `qwen2.5:7b`, temperatura 0.1.
+- **Latencia**: cada llamada pide a Ollama mantener el modelo en memoria (`keep_alive`, 30 min por defecto) y
+  limita la generación a 450 tokens (`num_predict`; el prompt ya pide máximo 200 palabras). Al iniciar,
+  `app.py` llama a `precalentar()`, que carga el modelo sin generar texto, para que la primera pregunta no
+  pague la carga. `evaluar.py --llm` también precalienta antes de medir.
 - **Prompt restringido** (`prompts.py`): el LLM recibe la sección EVIDENCIA con las conclusiones del sistema
   experto (marcadas como verificaciones que no puede contradecir), los datos del calendario y los fragmentos
   numerados. Debe citar `[n]` o `[R:ID]`, no usar conocimiento externo, no inventar fechas ni cifras y decir
@@ -344,27 +356,33 @@ Notas para el pipeline RAG:
 
 ## 9. Pruebas y evaluación
 
-**Pruebas automatizadas** (`python -m pytest`): 76 pruebas de estos módulos que pasan (8 del motor, 23 de
-reglas institucionales, 41 del orquestador y 4 del cliente de Ollama), dentro de las 95 del repositorio.
+**Pruebas automatizadas** (`python -m pytest`): 78 pruebas de estos módulos que pasan (8 del motor, 23 de
+reglas institucionales, 42 del orquestador y 5 del cliente de Ollama), dentro de las 97 del repositorio.
 
 | Archivo | Qué verifica |
 |---|---|
 | `test_motor.py` | Encadenamiento, refracción, prioridad, mundo abierto, reglas pendientes, referencias entre hechos, validaciones |
 | `test_reglas_institucionales.py` | Los cuatro ejemplos de la propuesta, umbrales límite (PAPA 2.7/2.69, 66 créditos), todas las ventanas de cancelación, sesiones del CFA y ausencia de marcadores sin resolver en todas las conclusiones |
-| `test_orquestador.py` | Extracción de datos, enrutamiento, aclaración de varios turnos, seguimiento, cambio de tema, límite de aclaraciones, LLM simulado con control de fechas, degradación sin LLM, prerrequisitos y porcentajes de la malla y abandono de aclaraciones sin contaminar el perfil |
-| `test_ollama.py` | Cliente HTTP contra un servidor que imita la API de Ollama (modelo encontrado/faltante, chat, JSON, servidor caído) |
+| `test_orquestador.py` | Extracción de datos, enrutamiento, aclaración de varios turnos, seguimiento, cambio de tema, límite de aclaraciones, LLM simulado con control de fechas, degradación sin LLM, prerrequisitos y porcentajes de la malla, consistencia malla–normativa y abandono de aclaraciones sin contaminar el perfil |
+| `test_ollama.py` | Cliente HTTP contra un servidor que imita la API de Ollama (modelo encontrado/faltante, chat con `keep_alive` y `num_predict`, JSON, precalentamiento, servidor caído) |
 
-**Evaluación de casos** (`python -m evaluacion.evaluar`): 22 consultas representativas (4 con diálogo de
+**Evaluación de casos** (`python -m evaluacion.evaluar`): 25 consultas representativas (5 con diálogo de
 varios turnos) sobre permanencia, reingreso, trabajo de grado, práctica, cancelaciones, carga mínima,
-homologación, reservas, sesiones del CFA y preguntas normativas generales.
+homologación, reservas, sesiones del CFA, malla curricular y preguntas normativas generales. Los casos de malla
+(C23–C25) indican además en `"evidencia"` qué textos deben aparecer en los datos de referencia (por ejemplo,
+los prerrequisitos de Formulación y Evaluación de Proyectos o "17 de 82" para Teoría de la Decisión).
 
-| Métrica | Plantillas + BM25 | Ollama `qwen2.5:7b` + FAISS híbrido |
+| Métrica | Plantillas + FAISS híbrido (25 casos) | Ollama `qwen2.5:7b` + FAISS híbrido (22 casos) |
 |---|---|---|
 | Tema detectado correctamente | 100 % | 100 % |
 | Ruta correcta (RAG / reglas / híbrida) | 100 % | 100 % |
 | Reglas esperadas activadas | 100 % | 100 % |
-| Casos completamente correctos | 22/22 | 22/22 |
-| Tiempo medio por caso | ≈ 1 ms | ≈ 17,8 s |
+| Datos de referencia esperados | 100 % | — |
+| Casos completamente correctos | 25/25 | 22/22 |
+| Tiempo medio por caso | ≈ 15 ms | ≈ 17,8 s |
+
+La corrida con Ollama es la que registró Juan José antes de añadir los casos de malla y las optimizaciones de
+latencia; falta repetirla con los 25 casos (`python -m evaluacion.evaluar --llm`).
 
 La tabla completa está en `evaluacion/resultados.md`. Los casos los redactamos nosotros a partir de la
 normativa, por lo que miden que el sistema implementa lo diseñado, no su desempeño ante redacciones reales de
@@ -374,16 +392,12 @@ estudiantes; conviene ampliarlos con preguntas reales antes de la sustentación.
 
 ## 10. Limitaciones y trabajo futuro
 
-- Con `qwen2.5:7b` cada respuesta tarda en promedio 17,8 s. Para demostraciones en equipos modestos se puede
-  usar `qwen2.5:3b` o la redacción por plantillas (`ASISTENTE_USAR_LLM=0`).
+- Con `qwen2.5:7b` cada respuesta tardaba en promedio 17,8 s. El precalentamiento, `keep_alive` y el tope de
+  tokens reducen la espera, pero no se ha vuelto a medir. Si sigue siendo lenta en el equipo de la
+  demostración, se puede usar `qwen2.5:3b` o la redacción por plantillas (`ASISTENTE_USAR_LLM=0`).
 - El tema `malla` se responde con datos de la base de conocimiento y no con reglas `SI–ENTONCES`, por lo que no
   produce traza de inferencia. Una extensión natural son reglas del tipo "SI no aprobó el prerrequisito
   ENTONCES no puede inscribir la asignatura" usando las asignaturas aprobadas del perfil.
-- La evaluación integral (`evaluacion/casos.json`) todavía no incluye casos de malla; ese tema está cubierto
-  solo por las pruebas unitarias del orquestador.
-- Los 82 créditos del componente profesional figuran en `normativa.json` y en `malla_asi.json`, y las
-  asignaturas con requisito de porcentaje también se nombran en el texto de referencia de `temas.py`: si cambia
-  la malla hay que actualizar esos tres lugares.
 - El extractor de datos usa expresiones regulares: cubre las formulaciones habituales, pero frases muy
   distintas pueden no reconocerse. En ese caso el agente pregunta el dato o se puede ingresar en el perfil.
 - La base de conocimiento cubre 2026-2; para otro periodo hay que actualizar `calendario_2026_2.json` (y

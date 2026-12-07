@@ -3,7 +3,7 @@
 **Responsable:** Simón Alberto Casadiego Chacón
 **Proyecto:** Asistente ASI — agente híbrido (RAG + sistema experto), Opción 9
 **Fecha del informe:** 7 de diciembre de 2026
-**Estado del repositorio revisado:** `main` en `ffd4aa0` (sin cambios pendientes)
+**Estado del repositorio revisado:** `main` en `ffd4aa0`; la sección 6 describe los ajustes posteriores en la rama `docs/informe-avance-simon`
 
 ---
 
@@ -136,7 +136,7 @@ Ollama ni `app.py`.
 
 ---
 
-## 4. Estado actual verificado
+## 4. Estado verificado al revisar los cambios del compañero
 
 | Verificación | Resultado |
 |---|---|
@@ -152,23 +152,39 @@ resultados de esas dos son los que dejó registrados mi compañero.
 
 ---
 
-## 5. Observaciones y pendientes para mi parte
+## 5. Observaciones de la revisión
 
-1. **Documentación actualizada.** `docs/sistema_experto_y_orquestador.md` decía 10 temas, 71 pruebas, dos
-   archivos JSON y que faltaba medir la redacción con Ollama real. Ya se actualizó con el tema `malla`,
-   `malla_asi.json`, el nuevo criterio de abandono de aclaraciones, el prompt del clasificador, la integración
-   con el RAG vectorial y los resultados con Ollama (22/22, 17,8 s). Queda pendiente que
-   `docs/informe_analisis_y_diseno.md` y el README pasen de 90 a 95 pruebas (89 rápidas).
+1. **Documentación desactualizada.** `docs/sistema_experto_y_orquestador.md` decía 10 temas, 71 pruebas, dos
+   archivos JSON y que faltaba medir la redacción con Ollama real. Se actualizó con el tema `malla`,
+   `malla_asi.json`, el abandono de aclaraciones, el prompt del clasificador, la integración con el RAG
+   vectorial y los resultados con Ollama. *Resuelto (sección 6).*
 2. **El tema `malla` no pasa por el sistema experto.** Se responde con datos de referencia de la base de
-   conocimiento y no con reglas `SI–ENTONCES`, así que no genera traza ni conclusiones. Es válido, pero conviene
-   poder explicarlo en la sustentación o, si se quiere, modelar reglas como "SI no aprobó el prerrequisito
-   ENTONCES no puede inscribir la asignatura".
-3. **Datos duplicados.** El texto de referencia del tema `malla` en `temas.py` escribe a mano qué asignaturas
-   exigen porcentaje (20 % y 80 %), y `resumen_prerrequisitos()` lo repite; además los 82 créditos del componente
-   profesional aparecen en `malla_asi.json` y en `normativa.json`. Si cambia la malla hay que actualizarlo en
-   varios lugares.
-4. **La evaluación integral no incluye casos de malla.** `evaluacion/casos.json` sigue con los 22 casos
-   originales; el tema nuevo solo está cubierto por pruebas unitarias. Conviene añadir 2–3 casos de
-   prerrequisitos.
+   conocimiento y no con reglas `SI–ENTONCES`, así que no genera traza ni conclusiones. **Se mantiene así por
+   decisión de arquitectura**; hay que poder explicarlo en la sustentación (la malla es información de consulta,
+   no una decisión sobre la situación del estudiante).
+3. **Datos duplicados.** El texto de referencia del tema `malla` en `temas.py` escribía a mano qué asignaturas
+   exigen porcentaje, `resumen_prerrequisitos()` lo repetía y los 82 créditos estaban en `malla_asi.json` y en
+   `normativa.json`. *Resuelto (sección 6).*
+4. **La evaluación integral no incluía casos de malla.** *Resuelto (sección 6).*
 5. **Tiempo de respuesta con LLM.** 17,8 s de media por caso con `qwen2.5:7b` es alto para una demostración en
-   vivo; se puede mostrar la ruta de plantillas (`ASISTENTE_USAR_LLM=0`) o usar `qwen2.5:3b` en equipos modestos.
+   vivo. *Mitigado (sección 6), falta medir.*
+
+---
+
+## 6. Ajustes posteriores a la revisión (7 de diciembre)
+
+| Pendiente | Qué se hizo |
+|---|---|
+| Documentación | `sistema_experto_y_orquestador.md`, `README.md` e `informe_analisis_y_diseno.md` quedan con 97 pruebas (91 rápidas), 25 casos de evaluación y las nuevas variables de entorno. |
+| Datos duplicados | Nuevo método `BaseConocimiento.requisitos_porcentaje()`, que arma la lista de asignaturas con requisito de porcentaje desde `malla_asi.json`; lo usan `resumen_prerrequisitos()` y `temas.py`. Se quitó `creditos_profesional` de `malla_asi.json`: la única fuente es `normativa.json`. La prueba `test_malla_consistente_con_normativa` falla si el 80 % de Trabajo de Grado o Práctica en la malla deja de coincidir con el de `normativa.json`. |
+| Casos de malla en la evaluación | 3 casos nuevos (C23–C25): prerrequisitos de Formulación y Evaluación de Proyectos, porcentaje de Teoría de la Decisión y una aclaración abandonada por una pregunta de malla. `evaluar.py` admite un campo `"evidencia"` con textos que deben aparecer en los datos de referencia y una opción `--salida`. Con plantillas + FAISS: **25/25**, 15 ms por caso. |
+| Latencia | `ClienteOllama` envía `keep_alive` (30 min, `ASISTENTE_KEEP_ALIVE`) para que el modelo no se descargue entre preguntas y limita la generación a 450 tokens (`ASISTENTE_MAX_TOKENS`; el prompt ya pide máximo 200 palabras). Nuevo `precalentar()`: `app.py` carga el modelo al iniciar y `evaluar.py --llm` lo hace antes de medir. |
+
+**Estado tras los ajustes:** 91 pruebas rápidas aprobadas (97 en total; 78 de mis módulos). El tema `malla` no
+se modificó en su diseño.
+
+**Sigue pendiente:**
+- Repetir `python -m evaluacion.evaluar --llm` con los 25 casos en un equipo con Ollama, para medir el efecto
+  real de los cambios de latencia (en el equipo de esta revisión Ollama no está instalado). Si sigue alta, usar
+  `qwen2.5:3b` o plantillas en la demostración.
+- `evaluacion/resultados.md` sigue mostrando la corrida de 22 casos con Ollama hasta que se repita.

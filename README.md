@@ -99,10 +99,10 @@ fecha de la consulta (se puede cambiar para simular otros momentos del semestre)
 ### 6. Pruebas y evaluación
 
 ```powershell
-# Pruebas rápidas sin OCR ni descarga/carga de modelos (~7 s, 84 pruebas)
+# Pruebas rápidas sin OCR ni descarga/carga de modelos (~7 s, 91 pruebas)
 python -m pytest -m "not slow"
 
-# Suite completa de pruebas automatizadas incluyendo OCR y embeddings (90 pruebas)
+# Suite completa de pruebas automatizadas incluyendo OCR y embeddings (97 pruebas)
 python -m pytest
 
 # Calibración independiente del umbral fuera de dominio (30 + 30 consultas) -> evaluacion/calibracion_umbral.md
@@ -111,7 +111,7 @@ python -m evaluacion.calibrar_umbral
 # Benchmark comparativo del RAG (BM25 base vs. FAISS híbrido) -> evaluacion/resultados_rag.md
 python -m evaluacion.evaluar_rag
 
-# Evaluación integral extremo a extremo (22 casos; con --llm usa Ollama) -> evaluacion/resultados.md
+# Evaluación integral extremo a extremo (25 casos; con --llm usa Ollama) -> evaluacion/resultados.md
 python -m evaluacion.evaluar --llm
 ```
 
@@ -124,6 +124,8 @@ python -m evaluacion.evaluar --llm
 | `ASISTENTE_TEMPERATURA` | `0.1` | Temperatura del LLM |
 | `ASISTENTE_TIMEOUT` | `120` | Segundos máximos por llamada al LLM |
 | `ASISTENTE_USAR_LLM` | `1` | `0` desactiva el LLM y usa plantillas |
+| `ASISTENTE_KEEP_ALIVE` | `30m` | Tiempo que Ollama mantiene el modelo en memoria entre preguntas |
+| `ASISTENTE_MAX_TOKENS` | `450` | Tope de tokens generados por respuesta (el prompt pide máximo 200 palabras) |
 | `ASISTENTE_RAG` | `asistente.rag.vectorial:crear_recuperador` | Fábrica del recuperador RAG |
 | `ASISTENTE_EMBEDDINGS` | `intfloat/multilingual-e5-small` | Modelo de embeddings multilingües |
 | `ASISTENTE_INDICE` | `asistente/rag/indice` | Directorio del índice FAISS persistido |
@@ -148,7 +150,7 @@ asistente/
   rag/                         Pipeline RAG oficial (extracción/OCR, segmentador, embeddings, FAISS, CLI)
     indice/                    Índice FAISS y manifiesto SHA-256 preconstruidos
 evaluacion/                    Casos de prueba y scripts de evaluación (integral y RAG)
-tests/                         Pruebas automatizadas (pytest, 90 pruebas)
+tests/                         Pruebas automatizadas (pytest, 97 pruebas)
 docs/                          Documentos de análisis, diseño y arquitectura de módulos
 Documentos RAG/                PDF oficiales
 ```
