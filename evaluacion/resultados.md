@@ -1,13 +1,14 @@
 # Resultados de la evaluación
 
-- Casos: 22 (4 con aclaración multiturno)
+- Casos: 25 (5 con aclaración multiturno)
 - Recuperador: FAISS híbrido · multilingual-e5-small (307 fragmentos)
 - Redacción: LLM local (qwen2.5:7b)
 - Enrutamiento correcto (tema): 100%
 - Ruta correcta (RAG / reglas / híbrida): 100%
 - Reglas esperadas activadas: 100%
-- Casos completamente correctos: 22/22
-- Tiempo medio por caso: 17763 ms
+- Datos de referencia esperados presentes: 100%
+- Casos completamente correctos: 25/25
+- Tiempo medio por caso: 14572 ms
 
 | Caso | Consulta | Ruta | Reglas esperadas | Reglas disparadas | Resultado |
 |---|---|---|---|---|---|
@@ -33,3 +34,6 @@
 | C20 | ¿Qué dice el estatuto sobre las evaluaciones supletorias? | rag | — | — | ✅ |
 | C21 | ¿Qué PAPA mínimo exige el estatuto para no perder la calidad de estudiante? | rag | — | — | ✅ |
 | C22 | ¿Qué plazos están abiertos? | rag | — | — | ✅ |
+| C23 | ¿Qué materias tengo que pasar para poder ver Formulación y Evaluación de Proyectos? | rag | — | — | ✅ |
+| C24 | ¿A qué porcentaje puedo ver Teoría de la Decisión y Aprendizaje? | rag | — | — | ✅ |
+| C25 | Quiero inscribir menos de 10 créditos → ¿Qué prerrequisitos tiene Estadística 1? | rag | — | — | ✅ |
