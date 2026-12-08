@@ -93,15 +93,14 @@ El umbral `0.840` se calibró sobre un conjunto independiente de 60 consultas (`
 | **FAISS híbrido · `multilingual-e5-small`** | **307** | **72.2 %** | **100.0 %** | **0.829** | **100.0 %** | **10/10 (100.0 %)** | **18.3 ms** |
 
 ### 5.3 Evaluación integral extremo a extremo con Ollama (`evaluacion/evaluar.py --llm`)
-Ejecutada con el recuperador **FAISS híbrido** y redacción mediante **Ollama local (`qwen2.5:7b`)** sobre los 22 casos representativos (incluidos 4 con aclaración multiturno):
+Ejecutada con el recuperador **FAISS híbrido** y redacción mediante **Ollama local (`qwen2.5:7b`)** sobre los **25 casos** representativos (incluidos 5 con aclaración multiturno y los casos C23–C25 de malla curricular):
 
 - **Enrutamiento correcto (tema):** `100 %`
 - **Ruta correcta (`rag` / `reglas` / `hibrido`):** `100 %`
 - **Reglas esperadas activadas:** `100 %`
-- **Casos completamente correctos:** `22/22`
-- **Tiempo medio por caso:** `17763 ms`
-
-Posteriormente se añadieron 3 casos de malla curricular (C23–C25, uno de ellos con una aclaración abandonada) que además verifican que los datos de referencia contengan los prerrequisitos y porcentajes esperados. Con FAISS híbrido y redacción por plantillas los 25 casos son correctos (25/25); la corrida con Ollama sobre los 25 casos está pendiente.
+- **Datos de referencia esperados presentes:** `100 %`
+- **Casos completamente correctos:** `25/25`
+- **Tiempo medio por caso:** `14572 ms`
 
 ---
 

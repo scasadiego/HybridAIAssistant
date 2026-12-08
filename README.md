@@ -17,7 +17,8 @@ Integrantes: Juan José Arias Maestre y Simón Alberto Casadiego Chacón.
 | Interfaz web en Streamlit | Simón Casadiego | `app.py` |
 
 Documentación técnica y entregables:
-- [Documento unificado de análisis y diseño](docs/informe_analisis_y_diseno.md)
+- [Documento de análisis, diseño y ventajas frente a LLM (Word)](docs/Documento_Analisis_Diseno_y_Ventajas_LLM_Asistente_ASI.docx)
+- [Documento unificado de análisis y diseño (Markdown)](docs/informe_analisis_y_diseno.md)
 - [Diseño y métricas del pipeline RAG](docs/pipeline_rag.md)
 - [Diseño del sistema experto, orquestador, LLM e interfaz](docs/sistema_experto_y_orquestador.md)
 
